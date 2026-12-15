@@ -67,6 +67,9 @@ model Customer {
 
   avatarUrl String?
 
+  /// Lower-case, accent-free name words, phone and email; see customer-search.ts
+  searchTokens String[]
+
   userId String? @unique @db.ObjectId
   user   User?   @relation(fields: [userId], references: [id])
 
@@ -80,6 +83,7 @@ model Customer {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([createdAt])
+  @@index([searchTokens])
 }
 
 ///////////////////////////////////////////////////////////
@@ -528,6 +532,7 @@ model Payment {
   createdAt DateTime @default(now())
 
   invoice Invoice @relation(fields: [invoiceId], references: [id])
+  @@index([status, paidAt])
 }
 
 ///////////////////////////////////////////////////////////

@@ -1,2 +1,5 @@
 db push with 14 new indexes on 1M data: 20492 ms
 indexes now 175 MB; Booking indexes: 8
+db push searchTokens index (100k customers): 3014 ms
+100000 customers…
+Backfilled 100002 customers in 19.1 s

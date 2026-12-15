@@ -39,6 +39,7 @@ erDiagram
     Float creditLimit "❓"
     String paymentTerms "❓"
     String avatarUrl "❓"
+    String searchTokens 
     DateTime createdAt 
     DateTime updatedAt 
     }

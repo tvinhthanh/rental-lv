@@ -9,6 +9,7 @@ import { customerService } from "@/services/customer.service";
 import { employeeService } from "@/services/employee.service";
 import { branchService } from "@/services/branch.service";
 import { billingService } from "@/services/billing.service";
+import { dashboardService } from "@/services/dashboard.service";
 import { 
     BarChart, 
     Bar, 
@@ -45,171 +46,17 @@ export default function AdminDashboardPage() {
     const { data: statsData, isLoading: statsLoading, error: statsError } = useQuery({
         queryKey: ["admin-dashboard-stats"],
         queryFn: async () => {
-            // Load essential data with limits to improve performance
-            const [
-                bookingsRes,
-                vehiclesAllRes, // Tất cả xe (admin view)
-                vehiclesWithDocsRes, // Xe có document (user view)
-                customersRes,
-                employeesRes,
-                branchesRes,
-                invoicesRes,
-            ] = await Promise.all([
-                bookingService.list({ limit: 100 }).catch(() => ({ items: [], total: 0 })),
-                vehicleService.getAll({ limit: 100, skipDocumentCheck: 'true' }).catch(() => ({ items: [], total: 0 })),
-                vehicleService.getAll({ limit: 100, skipDocumentCheck: 'false' }).catch(() => ({ items: [], total: 0 })), // Xe có document
-                customerService.getAll({ limit: 100 }).catch(() => ({ items: [], total: 0 })),
-                employeeService.getAll({ limit: 100 }).catch(() => ({ items: [], total: 0 })),
-                branchService.getAll({ limit: 100 }).catch(() => ({ items: [], total: 0 })),
-                billingService.getAllInvoices({ limit: 100 }).catch(() => ({ items: [], total: 0 })),
-            ]);
-
-            // Process bookings - handle both direct response and wrapped response
-            const bookingsData = bookingsRes?.data || bookingsRes;
-            const bookings = bookingsData?.items || (Array.isArray(bookingsData) ? bookingsData : []);
-            const totalBookings = bookingsData?.total || bookings.length;
-            const completedBookings = bookings.filter((b: any) => b?.status === "COMPLETED").length;
-            const pendingBookings = bookings.filter((b: any) => b?.status === "PENDING").length;
-            const ongoingBookings = bookings.filter((b: any) => b?.status === "ONGOING" || b?.status === "CONFIRMED").length;
-
-            // Process vehicles (all vehicles - admin view)
-            const vehiclesAllData = vehiclesAllRes?.data || vehiclesAllRes;
-            const vehicles = vehiclesAllData?.items || (Array.isArray(vehiclesAllData) ? vehiclesAllData : []);
-            const totalVehicles = vehiclesAllData?.total || vehicles.length;
-            const availableVehicles = vehicles.filter((v: any) => v?.status === "AVAILABLE").length;
-            const rentedVehicles = vehicles.filter((v: any) => v?.status === "RENTED" || v?.status === "ONGOING").length;
-            const maintenanceVehicles = vehicles.filter((v: any) => v?.status === "MAINTENANCE").length;
-
-            // Process vehicles with documents
-            // Dùng kết quả từ API call với skipDocumentCheck: 'false'
-            const vehiclesWithDocsData = vehiclesWithDocsRes?.data || vehiclesWithDocsRes;
-            const vehiclesWithDocuments = vehiclesWithDocsData?.items || (Array.isArray(vehiclesWithDocsData) ? vehiclesWithDocsData : []);
-            
-            // Lấy số lượng từ API response - ưu tiên total, sau đó items.length
-            let vehiclesWithDocumentsCount = 0;
-            if (vehiclesWithDocsData && typeof vehiclesWithDocsData === 'object' && 'total' in vehiclesWithDocsData) {
-                vehiclesWithDocumentsCount = Number(vehiclesWithDocsData.total) || 0;
-            } else if (Array.isArray(vehiclesWithDocsData)) {
-                vehiclesWithDocumentsCount = vehiclesWithDocsData.length;
-            } else if (vehiclesWithDocuments.length > 0) {
-                vehiclesWithDocumentsCount = vehiclesWithDocuments.length;
-            }
-            // Nếu vẫn là 0, có thể API call thất bại hoặc không có xe nào có document
-            
-            const totalVehiclesNum = Number(totalVehicles) || 0;
-            const vehiclesWithoutDocuments = Math.max(0, totalVehiclesNum - vehiclesWithDocumentsCount);
-
-            // Process customers
-            const customersData = customersRes?.data || customersRes;
-            const customers = customersData?.items || (Array.isArray(customersData) ? customersData : []);
-            const totalCustomers = customersData?.total || customers.length;
-
-            // Process employees
-            const employeesData = employeesRes?.data || employeesRes;
-            const employees = employeesData?.items || (Array.isArray(employeesData) ? employeesData : []);
-            const totalEmployees = employeesData?.total || employees.length;
-
-            // Process branches
-            const branchesData = branchesRes?.data || branchesRes;
-            const branches = branchesData?.items || (Array.isArray(branchesData) ? branchesData : []);
-            const totalBranches = branchesData?.total || branches.length;
-            const activeBranches = branches.filter((b: any) => b?.isActive !== false).length;
-
-            // Calculate revenue from invoices
-            const invoicesData = invoicesRes?.data || invoicesRes;
-            const invoices = invoicesData?.items || (Array.isArray(invoicesData) ? invoicesData : []);
-            const revenue = invoices.reduce((sum: number, inv: any) => {
-                if (!inv) return sum;
-                if (inv.payments && Array.isArray(inv.payments)) {
-                    const paidAmount = inv.payments.reduce((pSum: number, p: any) => 
-                        pSum + (p?.amount || 0), 0
-                    );
-                    return sum + paidAmount;
-                }
-                if (inv.status === "PAID" && inv.totalAmount) {
-                    return sum + (inv.totalAmount || 0);
-                }
-                return sum;
-            }, 0);
-
-            // Prepare detailed data for charts
-            // Bookings by month (last 6 months)
-            const bookingsByMonth = Array.from({ length: 6 }, (_, i) => {
-                const date = new Date();
-                date.setMonth(date.getMonth() - (5 - i));
-                const monthStr = date.toLocaleDateString('vi-VN', { month: 'short', year: 'numeric' });
-                const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
-                const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-                const count = bookings.filter((b: any) => {
-                    const bookingDate = b.createdAt ? new Date(b.createdAt) : null;
-                    return bookingDate && bookingDate >= monthStart && bookingDate <= monthEnd;
-                }).length;
-                return { month: monthStr, bookings: count };
-            });
-
-            // Vehicles by branch
-            const vehiclesByBranch = branches.map((branch: any) => {
-                const branchVehicles = vehicles.filter((v: any) => v.branchId === branch.id);
-                return {
-                    name: branch.name || branch.id,
-                    vehicles: branchVehicles.length,
-                    available: branchVehicles.filter((v: any) => v.status === "AVAILABLE").length,
-                };
-            });
-
-            // Revenue by month (from invoices)
-            const revenueByMonth = Array.from({ length: 6 }, (_, i) => {
-                const date = new Date();
-                date.setMonth(date.getMonth() - (5 - i));
-                const monthStr = date.toLocaleDateString('vi-VN', { month: 'short', year: 'numeric' });
-                const monthStart = new Date(date.getFullYear(), date.getMonth(), 1);
-                const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-                const monthRevenue = invoices.reduce((sum: number, inv: any) => {
-                    const invDate = inv.createdAt ? new Date(inv.createdAt) : null;
-                    if (!invDate || invDate < monthStart || invDate > monthEnd) return sum;
-                    if (inv.payments && Array.isArray(inv.payments)) {
-                        return sum + inv.payments.reduce((pSum: number, p: any) => pSum + (p?.amount || 0), 0);
-                    }
-                    if (inv.status === "PAID" && inv.totalAmount) {
-                        return sum + (inv.totalAmount || 0);
-                    }
-                    return sum;
-                }, 0);
-                return { month: monthStr, revenue: monthRevenue };
-            });
-
-            // Employees by branch
-            const employeesByBranch = branches.map((branch: any) => {
-                const branchEmployees = employees.filter((e: any) => e.branchId === branch.id);
-                return {
-                    name: branch.name || branch.id,
-                    employees: branchEmployees.length,
-                };
-            });
-
+            // Counted in the database: the page used to count the first 100 bookings/invoices here,
+            // so totals, rates and charts were wrong once there were more than 100 rows.
+            const s = await dashboardService.stats();
+            const label = (ym: string) => {
+                const [y, m] = ym.split("-").map(Number);
+                return new Date(y, m - 1, 1).toLocaleDateString("vi-VN", { month: "short", year: "numeric" });
+            };
             return {
-                totalBookings: Number(totalBookings) || 0,
-                completedBookings: Number(completedBookings) || 0,
-                pendingBookings: Number(pendingBookings) || 0,
-                ongoingBookings: Number(ongoingBookings) || 0,
-                revenue: Number(revenue) || 0,
-                totalVehicles: totalVehiclesNum,
-                availableVehicles: Number(availableVehicles) || 0,
-                maintenanceVehicles: Number(maintenanceVehicles) || 0,
-                rentedVehicles: Number(rentedVehicles) || 0,
-                vehiclesWithDocuments: vehiclesWithDocumentsCount,
-                vehiclesWithoutDocuments: vehiclesWithoutDocuments,
-                totalCustomers: Number(totalCustomers) || 0,
-                totalEmployees: Number(totalEmployees) || 0,
-                totalBranches: Number(totalBranches) || 0,
-                activeBranches: Number(activeBranches) || 0,
-                bookingsByMonth,
-                vehiclesByBranch,
-                revenueByMonth,
-                employeesByBranch,
-                // Store vehicles data for modal
-                allVehicles: vehicles,
-                vehiclesWithDocumentsList: vehiclesWithDocuments,
+                ...s,
+                bookingsByMonth: s.bookingsByMonth.map((r) => ({ ...r, month: label(r.month) })),
+                revenueByMonth: s.revenueByMonth.map((r) => ({ ...r, month: label(r.month) })),
             };
         },
         enabled: !userLoading && !!user && user.role === "ADMIN", // ⚡ Chỉ chạy khi đã auth và là ADMIN
@@ -249,8 +96,6 @@ export default function AdminDashboardPage() {
         vehiclesByBranch: [],
         revenueByMonth: [],
         employeesByBranch: [],
-        allVehicles: [],
-        vehiclesWithDocumentsList: [],
     }, [statsData]);
 
     // Handler để mở modal và load danh sách xe

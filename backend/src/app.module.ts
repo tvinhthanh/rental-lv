@@ -47,6 +47,7 @@ import { ChatModule } from './modules/chat/chat.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { AccessModule } from './common/access/access';
 import { MembershipModule } from './modules/membership/membership.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -94,7 +95,8 @@ import { MembershipModule } from './modules/membership/membership.module';
     TenantModule,
     ChatModule,
     SettingsModule,
-    MembershipModule
+    MembershipModule,
+    DashboardModule
   ],
   providers: [
     {

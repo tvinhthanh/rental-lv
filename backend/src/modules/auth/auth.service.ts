@@ -15,6 +15,7 @@ import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { PrismaService } from '@/prisma/prisma.service';
 import { CustomerDTO, EmployeeDTO } from './dto/user.dto';
 import { CreateEmployeeDto } from '../employee/dto/create-employee.dto';
+import { customerSearchTokens } from '../customer/customer-search';
 
 @Injectable()
 export class AuthService {
@@ -97,7 +98,8 @@ export class AuthService {
           driverLicenseExpiry: cusDto.driverLicenseExpiry,
           nationalId: cusDto.nationalId,
           nationality: cusDto.nationality,
-          avatarUrl: cusDto.avatarUrl
+          avatarUrl: cusDto.avatarUrl,
+          searchTokens: customerSearchTokens({ fullName: cusDto.fullName, phone: cusDto.phone, email: cusDto.email })
         }
       });
       return { user, customer };

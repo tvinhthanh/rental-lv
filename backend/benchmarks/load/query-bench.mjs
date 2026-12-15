@@ -40,6 +40,12 @@ const scenarios = [
   ['customers.page1', '/customers?limit=20'],
   ['customers.search name', '/customers?limit=20&search=Minh%20Nam'],
   ['customers.search phone', '/customers?limit=20&search=0910500'],
+  ['customers.search "nguyen"', '/customers?limit=20&search=nguyen'],
+  ['customers.search "Trần Linh"', '/customers?limit=20&search=Tr%E1%BA%A7n%20Linh'],
+  ['customers.search phone prefix', '/customers?limit=20&search=0910050'],
+  ['customers.search email', '/customers?limit=20&search=lt.customer777'],
+  // First call computes (max), the rest come from the 60 s Redis cache (p50).
+  ['dashboard.stats', '/dashboard/stats'],
   ['vehicles.list', '/vehicles?limit=20'],
   ['users.list', '/users?limit=20'],
   // Unpaginated: returns every booking of the branch with relations.

@@ -5,6 +5,8 @@ import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
 import { CustomerQueryDto } from './dto/customer-query.dto';
 import { PrismaService } from '@/prisma/prisma.service';
+import { Prisma } from '@prisma/client';
+import { customerSearchFilter, customerSearchTokens } from './customer-search';
 
 @Injectable()
 export class CustomerService {
@@ -15,37 +17,36 @@ export class CustomerService {
 
     //  LIST + SEARCH + PAGINATION
     async findAll(query: CustomerQueryDto) {
-        const page = query.page ? Number(query.page) : 1;
-        const limit = query.limit ? Number(query.limit) : 20;
+        const page = Math.max(Number(query.page) || 1, 1);
+        const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 100);
         const skip = (page - 1) * limit;
 
-        const where: any = {};
+        const filter = query.search ? customerSearchFilter(query.search) : null;
+        if (query.search && !filter) return { items: [], page, total: 0, limit, totalPages: 0 };
 
-        if (query.search) {
-            where.OR = [
-                { fullName: { contains: query.search, mode: 'insensitive' } },
-                { phone: { contains: query.search, mode: 'insensitive' } },
-                { email: { contains: query.search, mode: 'insensitive' } }
-            ];
+        if (!filter) {
+            const [items, total] = await Promise.all([
+                this.prisma.customer.findMany({ skip, take: limit, orderBy: { createdAt: 'desc' } }),
+                // Unfiltered: MongoDB's count command reads collection metadata instead of scanning.
+                this.prisma.$runCommandRaw({ count: 'Customer' }).then((r: any) => Number(r.n ?? 0)),
+            ]);
+            return { items, page, total, limit, totalPages: Math.ceil(total / limit) };
         }
 
-        const [items, total] = await this.prisma.$transaction([
-            this.prisma.customer.findMany({
-                where,
-                skip,
-                take: limit,
-                orderBy: { createdAt: 'desc' }
-            }),
-            this.prisma.customer.count({ where })
-        ]);
-
-        return {
-            items,
-            page,
-            total,
-            limit,
-            totalPages: Math.ceil(total / limit)
-        };
+        // Matching ids from the searchTokens index, then the rows through Prisma for the usual shape.
+        const [res] = (await this.prisma.customer.aggregateRaw({
+            pipeline: [
+                { $match: filter as Prisma.InputJsonObject },
+                { $sort: { createdAt: -1 } },
+                { $facet: { ids: [{ $skip: skip }, { $limit: limit }, { $project: { _id: 1 } }], total: [{ $count: 'n' }] } },
+            ],
+        })) as unknown as { ids: { _id: { $oid: string } }[]; total: { n: number }[] }[];
+        const ids = res?.ids.map((d) => d._id.$oid) ?? [];
+        const total = res?.total[0]?.n ?? 0;
+        const rows = ids.length ? await this.prisma.customer.findMany({ where: { id: { in: ids } } }) : [];
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        const items = ids.map((id) => byId.get(id)).filter(Boolean);
+        return { items, page, total, limit, totalPages: Math.ceil(total / limit) };
     }
 
     //  FIND ONE
@@ -76,7 +77,8 @@ export class CustomerService {
         const customer = await this.prisma.customer.create({
             data: {
                 ...dto,
-                driverLicenseExpiry: dto.driverLicenseExpiry ? new Date(dto.driverLicenseExpiry) : undefined
+                driverLicenseExpiry: dto.driverLicenseExpiry ? new Date(dto.driverLicenseExpiry) : undefined,
+                searchTokens: customerSearchTokens(dto),
             }
         });
 
@@ -97,6 +99,14 @@ export class CustomerService {
 
         // not allow update userId via DTO
         delete updateData.userId;
+
+        if (dto.fullName !== undefined || dto.phone !== undefined || dto.email !== undefined) {
+            updateData.searchTokens = customerSearchTokens({
+                fullName: dto.fullName ?? before.fullName,
+                phone: dto.phone ?? before.phone,
+                email: dto.email ?? before.email,
+            });
+        }
 
         const updated = await this.prisma.customer.update({
             where: { id },

@@ -60,19 +60,38 @@ Kết quả thô: `results/1m-no-index.json`, `results/1m-indexed.json`, `result
    Lưu ý hành vi: giờ là **tìm theo tiền tố** (`BKG-D71`, không phân biệt hoa thường), không còn tìm chuỗi con giữa mã.
 4. **`count()` không điều kiện quét cả collection** (~0,5 s ở 1 triệu). Khi không lọc, dùng lệnh `count` của Mongo (đọc metadata).
 
+## Đợt 2: tìm khách hàng và dashboard
+
+**Tìm khách hàng.** Mỗi khách lưu `searchTokens`: các từ của tên (viết thường, bỏ dấu, đ → d), số điện thoại
+(cả dạng `09…` và `849…`), email và phần trước `@`, có index multikey. Mỗi từ gõ vào phải là phần đầu của một token
+(regex neo `^`, dùng được index). Vì vậy gõ "nguyen", "tran linh", "0912", "an@" đều ra; không còn tìm chuỗi con ở giữa.
+Token được ghi khi đăng ký, khi admin tạo khách và khi sửa tên/SĐT/email. Dữ liệu cũ cần chạy migration
+`scripts/backfill-customer-search.ts`, mất 19 s cho 100.000 khách; thêm index mất 3 s.
+
+**Dashboard.** Endpoint mới `GET /dashboard/stats` (chỉ ADMIN) đếm trong database bằng lệnh `count` theo index,
+gom theo tháng ở giờ Việt Nam, cache Redis 60 s. Trang dashboard trước đây đếm 100 dòng đầu ở trình duyệt nên sai
+khi nhiều dữ liệu. Đã đối chiếu với số đếm trực tiếp trong Mongo trên 1 triệu booking: khớp từng con số.
+
+| Truy vấn (p50) | Trước | Sau |
+|---|---|---|
+| customers tìm tên "Minh Nam" | 778–1918 ms | 50 ms |
+| customers tìm "nguyen" (khớp ~10.000 khách) | — | 297 ms |
+| customers tìm "Trần Linh" | — | 72 ms |
+| customers tìm đầu SĐT | 815–1288 ms | 20–43 ms |
+| customers tìm email | — | 29 ms |
+| dashboard (lần tính đầu / có cache) | số liệu sai | 245 ms / 16 ms |
+
+Kết quả thô: `results/1m-search-dashboard.json`.
+
 ## Phát hiện chưa sửa
 
-- **Tìm khách hàng vẫn ~1,2 s** ở 100.000 khách, và chậm hơn so với chưa index vì planner đi theo index `createdAt` rồi đọc
-  từng document để so regex. Tìm chuỗi con không phân biệt hoa thường không index được. Hướng sửa: SĐT/email tìm theo tiền tố
-  (khoảng, như mã booking), tên dùng trường chuẩn hoá không dấu + text index, hoặc Atlas Search.
 - **`Customer.userId` là unique nhưng không sparse**: cả hệ thống chỉ chứa được **một** khách không có tài khoản
   (`userId = null`). Khách thứ hai tạo tại quầy không tài khoản sẽ lỗi E11000. Cần index partial/sparse
   (Prisma chưa hỗ trợ trực tiếp cho MongoDB; tạo tay hoặc bắt buộc mỗi khách có User).
-- **Dashboard admin tính số liệu từ 100 booking đầu tiên** (`limit: 100`) rồi đếm trạng thái phía client:
-  "Hoàn thành: X (Y%)" sai khi có hơn 100 đơn. Cần endpoint thống kê dùng aggregate ở server.
 - **Trang khách hàng của nhân viên** suy ra danh sách khách từ booking của chi nhánh; giờ dựa trên 500 booking mới nhất.
   Nên dùng endpoint khách hàng lọc theo chi nhánh.
 - `GET /bookings/cars/:id` với id không hợp lệ trả 500 thay vì 400.
+- Danh sách xe công khai lọc "đủ giấy tờ" **sau** khi phân trang, nên trang có thể thiếu xe và `total` không đúng.
 
 ## Chạy lại
 

@@ -1,0 +1,1177 @@
+{
+  "label": "ab-original-p2",
+  "role": "ADMIN",
+  "timestamp": "2026-12-15T14:32:35.165Z",
+  "base": "http://localhost:3002/api",
+  "config": {
+    "concurrency": 4,
+    "durationSec": 2,
+    "warmupSec": 0.5
+  },
+  "git": {
+    "commit": "a293f65",
+    "backendDirty": true
+  },
+  "machine": {
+    "node": "v22.14.0",
+    "platform": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i7-1255U",
+    "cores": 12,
+    "memGB": 39.7
+  },
+  "resolvedIds": {
+    "branchId": "6b2113918e144d2213e7f229",
+    "vehicleId": "6b2113918e144d2213e7f244",
+    "vehicleSlug": "ford-ranger-xls-20l",
+    "brandId": "6b2113918e144d2213e7f234",
+    "categoryId": "6b2113918e144d2213e7f22a",
+    "priceListId": "6b2113918e144d2213e7f239",
+    "userId": "6b213b8b087767956985babe"
+  },
+  "results": [
+    {
+      "name": "auth.login",
+      "method": "POST",
+      "path": "/auth/login",
+      "auth": true,
+      "requests": 17,
+      "errors": 0,
+      "statuses": {
+        "201": 17
+      },
+      "rps": 7.4,
+      "latencyMs": {
+        "min": 232.76,
+        "mean": 530.59,
+        "p50": 524.79,
+        "p90": 726.49,
+        "p95": 777.44,
+        "p99": 777.44,
+        "max": 777.44
+      },
+      "avgResponseBytes": 357
+    },
+    {
+      "name": "auth.me",
+      "method": "GET",
+      "path": "/auth/me",
+      "auth": true,
+      "requests": 287,
+      "errors": 0,
+      "statuses": {
+        "200": 287
+      },
+      "rps": 142.5,
+      "latencyMs": {
+        "min": 17.31,
+        "mean": 27.97,
+        "p50": 27.53,
+        "p90": 32.26,
+        "p95": 34.17,
+        "p99": 42.82,
+        "max": 52.26
+      },
+      "avgResponseBytes": 310
+    },
+    {
+      "name": "vehicles.list",
+      "method": "GET",
+      "path": "/vehicles",
+      "auth": true,
+      "requests": 666,
+      "errors": 0,
+      "statuses": {
+        "200": 666
+      },
+      "rps": 331.1,
+      "latencyMs": {
+        "min": 4.22,
+        "mean": 12.04,
+        "p50": 12.52,
+        "p90": 17.21,
+        "p95": 18.83,
+        "p99": 25.63,
+        "max": 30.55
+      },
+      "avgResponseBytes": 35975
+    },
+    {
+      "name": "vehicles.byId",
+      "method": "GET",
+      "path": "/vehicles/6b2113918e144d2213e7f244",
+      "auth": true,
+      "requests": 169,
+      "errors": 0,
+      "statuses": {
+        "200": 169
+      },
+      "rps": 81.5,
+      "latencyMs": {
+        "min": 26.27,
+        "mean": 48.71,
+        "p50": 47.94,
+        "p90": 71.81,
+        "p95": 79.71,
+        "p99": 89.02,
+        "max": 91.54
+      },
+      "avgResponseBytes": 5852
+    },
+    {
+      "name": "vehicles.bySlug",
+      "method": "GET",
+      "path": "/vehicles/slug/ford-ranger-xls-20l",
+      "auth": true,
+      "requests": 334,
+      "errors": 0,
+      "statuses": {
+        "200": 334
+      },
+      "rps": 165.1,
+      "latencyMs": {
+        "min": 2.81,
+        "mean": 24.18,
+        "p50": 21.91,
+        "p90": 40.42,
+        "p95": 46.8,
+        "p99": 57,
+        "max": 59.93
+      },
+      "avgResponseBytes": 3287
+    },
+    {
+      "name": "vehicles.byBranch",
+      "method": "GET",
+      "path": "/vehicles/branch/6b2113918e144d2213e7f229",
+      "auth": true,
+      "requests": 8,
+      "errors": 0,
+      "statuses": {
+        "200": 8
+      },
+      "rps": 3.3,
+      "latencyMs": {
+        "min": 1187.9,
+        "mean": 1203.79,
+        "p50": 1196.1,
+        "p90": 1225.98,
+        "p95": 1225.98,
+        "p99": 1225.98,
+        "max": 1225.98
+      },
+      "avgResponseBytes": 5630
+    },
+    {
+      "name": "branches.list",
+      "method": "GET",
+      "path": "/branches",
+      "auth": true,
+      "requests": 185,
+      "errors": 0,
+      "statuses": {
+        "200": 185
+      },
+      "rps": 90.2,
+      "latencyMs": {
+        "min": 21.08,
+        "mean": 44.03,
+        "p50": 41.25,
+        "p90": 66.4,
+        "p95": 72.52,
+        "p99": 91.74,
+        "max": 106.19
+      },
+      "avgResponseBytes": 1459
+    },
+    {
+      "name": "branches.byId",
+      "method": "GET",
+      "path": "/branches/6b2113918e144d2213e7f229",
+      "auth": true,
+      "requests": 129,
+      "errors": 0,
+      "statuses": {
+        "200": 129
+      },
+      "rps": 62.7,
+      "latencyMs": {
+        "min": 35.44,
+        "mean": 62.87,
+        "p50": 55.96,
+        "p90": 100.9,
+        "p95": 107.47,
+        "p99": 155.11,
+        "max": 174.88
+      },
+      "avgResponseBytes": 6410
+    },
+    {
+      "name": "brands.list",
+      "method": "GET",
+      "path": "/brands",
+      "auth": true,
+      "requests": 36,
+      "errors": 0,
+      "statuses": {
+        "200": 36
+      },
+      "rps": 11.8,
+      "latencyMs": {
+        "min": 34.56,
+        "mean": 338.19,
+        "p50": 94.14,
+        "p90": 1726.31,
+        "p95": 1730.4,
+        "p99": 1740.74,
+        "max": 1740.74
+      },
+      "avgResponseBytes": 2340
+    },
+    {
+      "name": "brands.byId",
+      "method": "GET",
+      "path": "/brands/6b2113918e144d2213e7f234",
+      "auth": true,
+      "requests": 658,
+      "errors": 0,
+      "statuses": {
+        "200": 658
+      },
+      "rps": 327.7,
+      "latencyMs": {
+        "min": 4.31,
+        "mean": 12.16,
+        "p50": 12.44,
+        "p90": 15.32,
+        "p95": 16.66,
+        "p99": 20.26,
+        "max": 31.47
+      },
+      "avgResponseBytes": 313
+    },
+    {
+      "name": "vehicleCategories.list",
+      "method": "GET",
+      "path": "/vehicle-categories",
+      "auth": true,
+      "requests": 408,
+      "errors": 0,
+      "statuses": {
+        "200": 408
+      },
+      "rps": 202.3,
+      "latencyMs": {
+        "min": 8.78,
+        "mean": 19.73,
+        "p50": 19.97,
+        "p90": 27.38,
+        "p95": 28.69,
+        "p99": 33.07,
+        "max": 40.74
+      },
+      "avgResponseBytes": 1737
+    },
+    {
+      "name": "vehicleCategories.byId",
+      "method": "GET",
+      "path": "/vehicle-categories/6b2113918e144d2213e7f22a",
+      "auth": true,
+      "requests": 491,
+      "errors": 0,
+      "statuses": {
+        "200": 491
+      },
+      "rps": 245.1,
+      "latencyMs": {
+        "min": 5.96,
+        "mean": 16.3,
+        "p50": 17.14,
+        "p90": 21.94,
+        "p95": 24.24,
+        "p99": 28.01,
+        "max": 28.97
+      },
+      "avgResponseBytes": 3603
+    },
+    {
+      "name": "priceLists.list",
+      "method": "GET",
+      "path": "/price-lists",
+      "auth": true,
+      "requests": 419,
+      "errors": 0,
+      "statuses": {
+        "200": 419
+      },
+      "rps": 207.7,
+      "latencyMs": {
+        "min": 8.09,
+        "mean": 19.2,
+        "p50": 19.32,
+        "p90": 27.27,
+        "p95": 28.7,
+        "p99": 33.79,
+        "max": 35.01
+      },
+      "avgResponseBytes": 1470
+    },
+    {
+      "name": "priceLists.byId",
+      "method": "GET",
+      "path": "/price-lists/6b2113918e144d2213e7f239",
+      "auth": true,
+      "requests": 448,
+      "errors": 0,
+      "statuses": {
+        "200": 448
+      },
+      "rps": 223.3,
+      "latencyMs": {
+        "min": 9.38,
+        "mean": 17.9,
+        "p50": 17.8,
+        "p90": 20.71,
+        "p95": 21.53,
+        "p99": 23.78,
+        "max": 28.09
+      },
+      "avgResponseBytes": 1925
+    },
+    {
+      "name": "promotions.list",
+      "method": "GET",
+      "path": "/promotions",
+      "auth": true,
+      "requests": 542,
+      "errors": 0,
+      "statuses": {
+        "200": 542
+      },
+      "rps": 269.8,
+      "latencyMs": {
+        "min": 7.91,
+        "mean": 14.8,
+        "p50": 14.32,
+        "p90": 19.31,
+        "p95": 20.97,
+        "p99": 23.55,
+        "max": 27.99
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "reviews.list",
+      "method": "GET",
+      "path": "/reviews",
+      "auth": true,
+      "requests": 463,
+      "errors": 0,
+      "statuses": {
+        "200": 463
+      },
+      "rps": 230.2,
+      "latencyMs": {
+        "min": 8.6,
+        "mean": 17.35,
+        "p50": 17.01,
+        "p90": 24.31,
+        "p95": 25.73,
+        "p99": 27.07,
+        "max": 28.15
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "pages.list",
+      "method": "GET",
+      "path": "/pages",
+      "auth": true,
+      "requests": 491,
+      "errors": 0,
+      "statuses": {
+        "200": 491
+      },
+      "rps": 243.5,
+      "latencyMs": {
+        "min": 8.25,
+        "mean": 16.39,
+        "p50": 15.9,
+        "p90": 22.2,
+        "p95": 24.53,
+        "p99": 26.73,
+        "max": 28.99
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "blog.posts",
+      "method": "GET",
+      "path": "/blog/posts?limit=3&status=PUBLISHED",
+      "auth": true,
+      "requests": 536,
+      "errors": 0,
+      "statuses": {
+        "200": 536
+      },
+      "rps": 266.5,
+      "latencyMs": {
+        "min": 8.36,
+        "mean": 14.96,
+        "p50": 15,
+        "p90": 17.69,
+        "p95": 18.77,
+        "p99": 22.15,
+        "max": 26.32
+      },
+      "avgResponseBytes": 56
+    },
+    {
+      "name": "blog.categories",
+      "method": "GET",
+      "path": "/blog/categories",
+      "auth": true,
+      "requests": 596,
+      "errors": 0,
+      "statuses": {
+        "200": 596
+      },
+      "rps": 296.5,
+      "latencyMs": {
+        "min": 4.63,
+        "mean": 13.46,
+        "p50": 13.83,
+        "p90": 16.35,
+        "p95": 17.34,
+        "p99": 19.07,
+        "max": 25.91
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "settings.public",
+      "method": "GET",
+      "path": "/settings/public",
+      "auth": true,
+      "requests": 2865,
+      "errors": 2865,
+      "statuses": {
+        "404": 2865
+      },
+      "rps": 1431.3,
+      "latencyMs": {
+        "min": 0.69,
+        "mean": 2.79,
+        "p50": 2.32,
+        "p90": 4.73,
+        "p95": 5.66,
+        "p99": 7.75,
+        "max": 12.34
+      },
+      "avgResponseBytes": 82
+    },
+    {
+      "name": "vehicleDocuments.list",
+      "method": "GET",
+      "path": "/vehicle-documents",
+      "auth": true,
+      "requests": 241,
+      "errors": 0,
+      "statuses": {
+        "200": 241
+      },
+      "rps": 120.1,
+      "latencyMs": {
+        "min": 15.59,
+        "mean": 33.26,
+        "p50": 33.32,
+        "p90": 41.91,
+        "p95": 43.85,
+        "p99": 50.35,
+        "max": 50.78
+      },
+      "avgResponseBytes": 11223
+    },
+    {
+      "name": "maintenance.list",
+      "method": "GET",
+      "path": "/maintenance",
+      "auth": true,
+      "requests": 449,
+      "errors": 0,
+      "statuses": {
+        "200": 449
+      },
+      "rps": 223.1,
+      "latencyMs": {
+        "min": 11.44,
+        "mean": 17.88,
+        "p50": 17.57,
+        "p90": 22.52,
+        "p95": 24.74,
+        "p99": 27.73,
+        "max": 33.85
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "maintenance.byBranch",
+      "method": "GET",
+      "path": "/maintenance/branch/6b2113918e144d2213e7f229",
+      "auth": true,
+      "requests": 653,
+      "errors": 0,
+      "statuses": {
+        "200": 653
+      },
+      "rps": 325.4,
+      "latencyMs": {
+        "min": 4.96,
+        "mean": 12.28,
+        "p50": 12.63,
+        "p90": 16.03,
+        "p95": 17.29,
+        "p99": 20.63,
+        "max": 22.85
+      },
+      "avgResponseBytes": 2
+    },
+    {
+      "name": "depositDetails.list",
+      "method": "GET",
+      "path": "/deposit-details",
+      "auth": true,
+      "requests": 325,
+      "errors": 0,
+      "statuses": {
+        "200": 325
+      },
+      "rps": 160.7,
+      "latencyMs": {
+        "min": 10.52,
+        "mean": 24.7,
+        "p50": 25.43,
+        "p90": 32.91,
+        "p95": 34.44,
+        "p99": 38.54,
+        "max": 43.4
+      },
+      "avgResponseBytes": 2573
+    },
+    {
+      "name": "deposit.byBranch",
+      "method": "GET",
+      "path": "/deposit/branch/6b2113918e144d2213e7f229",
+      "auth": true,
+      "requests": 172,
+      "errors": 0,
+      "statuses": {
+        "200": 172
+      },
+      "rps": 84.8,
+      "latencyMs": {
+        "min": 22.67,
+        "mean": 47.08,
+        "p50": 49.78,
+        "p90": 58.58,
+        "p95": 61.19,
+        "p99": 64.75,
+        "max": 64.84
+      },
+      "avgResponseBytes": 14661
+    },
+    {
+      "name": "handover.byBranch",
+      "method": "GET",
+      "path": "/handover/branch/6b2113918e144d2213e7f229",
+      "auth": true,
+      "requests": 188,
+      "errors": 0,
+      "statuses": {
+        "200": 188
+      },
+      "rps": 91.7,
+      "latencyMs": {
+        "min": 21,
+        "mean": 43.58,
+        "p50": 45.42,
+        "p90": 53.36,
+        "p95": 54.67,
+        "p99": 56.9,
+        "max": 58.83
+      },
+      "avgResponseBytes": 11133
+    },
+    {
+      "name": "returnReport.byBranch",
+      "method": "GET",
+      "path": "/return-report/branch/6b2113918e144d2213e7f229",
+      "auth": true,
+      "requests": 226,
+      "errors": 0,
+      "statuses": {
+        "200": 226
+      },
+      "rps": 112.6,
+      "latencyMs": {
+        "min": 18.49,
+        "mean": 35.47,
+        "p50": 36.58,
+        "p90": 50.28,
+        "p95": 52.79,
+        "p99": 56.09,
+        "max": 57.24
+      },
+      "avgResponseBytes": 10965
+    },
+    {
+      "name": "auditLogs.list",
+      "method": "GET",
+      "path": "/audit-logs",
+      "auth": true,
+      "requests": 120,
+      "errors": 0,
+      "statuses": {
+        "200": 120
+      },
+      "rps": 58.3,
+      "latencyMs": {
+        "min": 51.97,
+        "mean": 67.66,
+        "p50": 66.62,
+        "p90": 77.6,
+        "p95": 84.31,
+        "p99": 89.03,
+        "max": 94.18
+      },
+      "avgResponseBytes": 3943
+    },
+    {
+      "name": "customers.list",
+      "method": "GET",
+      "path": "/customers",
+      "auth": true,
+      "requests": 253,
+      "errors": 0,
+      "statuses": {
+        "200": 253
+      },
+      "rps": 124.7,
+      "latencyMs": {
+        "min": 18.95,
+        "mean": 32.02,
+        "p50": 32.19,
+        "p90": 39.06,
+        "p95": 40.5,
+        "p99": 42.46,
+        "max": 43.5
+      },
+      "avgResponseBytes": 1242
+    },
+    {
+      "name": "employees.list",
+      "method": "GET",
+      "path": "/employees",
+      "auth": true,
+      "requests": 257,
+      "errors": 0,
+      "statuses": {
+        "200": 257
+      },
+      "rps": 127.2,
+      "latencyMs": {
+        "min": 14.61,
+        "mean": 31.29,
+        "p50": 29.22,
+        "p90": 45.26,
+        "p95": 48.98,
+        "p99": 56.85,
+        "max": 60.12
+      },
+      "avgResponseBytes": 1290
+    },
+    {
+      "name": "bookings.list",
+      "method": "GET",
+      "path": "/bookings",
+      "auth": true,
+      "requests": 97,
+      "errors": 0,
+      "statuses": {
+        "200": 97
+      },
+      "rps": 47.3,
+      "latencyMs": {
+        "min": 42.01,
+        "mean": 84.31,
+        "p50": 84.93,
+        "p90": 97.28,
+        "p95": 100.22,
+        "p99": 104.77,
+        "max": 104.77
+      },
+      "avgResponseBytes": 23133
+    },
+    {
+      "name": "bookings.byBranch",
+      "method": "GET",
+      "path": "/bookings/branch/6b2113918e144d2213e7f229",
+      "auth": true,
+      "requests": 120,
+      "errors": 0,
+      "statuses": {
+        "200": 120
+      },
+      "rps": 58.5,
+      "latencyMs": {
+        "min": 34.22,
+        "mean": 68.18,
+        "p50": 67.2,
+        "p90": 89.27,
+        "p95": 92.95,
+        "p99": 98.42,
+        "max": 99.09
+      },
+      "avgResponseBytes": 29307
+    },
+    {
+      "name": "contracts.byBranch",
+      "method": "GET",
+      "path": "/contracts/branch/6b2113918e144d2213e7f229",
+      "auth": true,
+      "requests": 197,
+      "errors": 0,
+      "statuses": {
+        "200": 197
+      },
+      "rps": 96.8,
+      "latencyMs": {
+        "min": 21.58,
+        "mean": 40.92,
+        "p50": 37.17,
+        "p90": 63.07,
+        "p95": 66.31,
+        "p99": 71.13,
+        "max": 73.75
+      },
+      "avgResponseBytes": 8502
+    },
+    {
+      "name": "billing.invoices",
+      "method": "GET",
+      "path": "/billing/invoices",
+      "auth": true,
+      "requests": 125,
+      "errors": 0,
+      "statuses": {
+        "200": 125
+      },
+      "rps": 60.9,
+      "latencyMs": {
+        "min": 37.03,
+        "mean": 65.57,
+        "p50": 68.56,
+        "p90": 80.65,
+        "p95": 82.03,
+        "p99": 83.75,
+        "max": 86.04
+      },
+      "avgResponseBytes": 14252
+    },
+    {
+      "name": "billing.invoicesByBranch",
+      "method": "GET",
+      "path": "/billing/invoices/branch/6b2113918e144d2213e7f229",
+      "auth": true,
+      "requests": 129,
+      "errors": 0,
+      "statuses": {
+        "200": 129
+      },
+      "rps": 62.8,
+      "latencyMs": {
+        "min": 31.62,
+        "mean": 62.48,
+        "p50": 65.8,
+        "p90": 78.73,
+        "p95": 82.92,
+        "p99": 87.07,
+        "max": 87.87
+      },
+      "avgResponseBytes": 16971
+    },
+    {
+      "name": "billing.surcharges",
+      "method": "GET",
+      "path": "/billing/surcharges",
+      "auth": true,
+      "requests": 109,
+      "errors": 0,
+      "statuses": {
+        "200": 109
+      },
+      "rps": 53.9,
+      "latencyMs": {
+        "min": 41.59,
+        "mean": 74.04,
+        "p50": 75.98,
+        "p90": 88.73,
+        "p95": 91.72,
+        "p99": 97.2,
+        "max": 103.58
+      },
+      "avgResponseBytes": 28427
+    },
+    {
+      "name": "tenants.list",
+      "method": "GET",
+      "path": "/tenants",
+      "auth": true,
+      "requests": 300,
+      "errors": 0,
+      "statuses": {
+        "200": 300
+      },
+      "rps": 148.1,
+      "latencyMs": {
+        "min": 11,
+        "mean": 26.97,
+        "p50": 27.06,
+        "p90": 33.81,
+        "p95": 37.41,
+        "p99": 46.57,
+        "max": 58.31
+      },
+      "avgResponseBytes": 37
+    },
+    {
+      "name": "subscriptionPlans.list",
+      "method": "GET",
+      "path": "/subscription-plans",
+      "auth": true,
+      "requests": 332,
+      "errors": 0,
+      "statuses": {
+        "200": 332
+      },
+      "rps": 165.1,
+      "latencyMs": {
+        "min": 10.44,
+        "mean": 24.16,
+        "p50": 25.43,
+        "p90": 30.79,
+        "p95": 32.59,
+        "p99": 38.16,
+        "max": 40.35
+      },
+      "avgResponseBytes": 37
+    },
+    {
+      "name": "notifications.list",
+      "method": "GET",
+      "path": "/notifications",
+      "auth": true,
+      "requests": 303,
+      "errors": 0,
+      "statuses": {
+        "200": 303
+      },
+      "rps": 149.1,
+      "latencyMs": {
+        "min": 15.2,
+        "mean": 26.75,
+        "p50": 26,
+        "p90": 34.89,
+        "p95": 37.53,
+        "p99": 42.7,
+        "max": 43.67
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "notifications.unreadCount",
+      "method": "GET",
+      "path": "/notifications/unread-count",
+      "auth": true,
+      "requests": 436,
+      "errors": 0,
+      "statuses": {
+        "200": 436
+      },
+      "rps": 216,
+      "latencyMs": {
+        "min": 6.39,
+        "mean": 18.45,
+        "p50": 17.59,
+        "p90": 25.8,
+        "p95": 29.08,
+        "p99": 39.55,
+        "max": 41.77
+      },
+      "avgResponseBytes": 1
+    },
+    {
+      "name": "chat.conversations",
+      "method": "GET",
+      "path": "/chat/conversations",
+      "auth": true,
+      "requests": 348,
+      "errors": 0,
+      "statuses": {
+        "200": 348
+      },
+      "rps": 173.2,
+      "latencyMs": {
+        "min": 10.37,
+        "mean": 23.05,
+        "p50": 23.26,
+        "p90": 27.65,
+        "p95": 29.54,
+        "p99": 32.27,
+        "max": 35.28
+      },
+      "avgResponseBytes": 2
+    },
+    {
+      "name": "chat.history",
+      "method": "GET",
+      "path": "/chat/history",
+      "auth": true,
+      "requests": 371,
+      "errors": 0,
+      "statuses": {
+        "200": 371
+      },
+      "rps": 183.9,
+      "latencyMs": {
+        "min": 7.97,
+        "mean": 21.66,
+        "p50": 22.55,
+        "p90": 28.52,
+        "p95": 29.64,
+        "p99": 33.83,
+        "max": 36.92
+      },
+      "avgResponseBytes": 2
+    },
+    {
+      "name": "customerSegments.list",
+      "method": "GET",
+      "path": "/customer-segments",
+      "auth": true,
+      "requests": 298,
+      "errors": 0,
+      "statuses": {
+        "200": 298
+      },
+      "rps": 147.9,
+      "latencyMs": {
+        "min": 13.27,
+        "mean": 27.01,
+        "p50": 26.83,
+        "p90": 33.26,
+        "p95": 36.14,
+        "p99": 40.4,
+        "max": 41.3
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "loyaltyPrograms.list",
+      "method": "GET",
+      "path": "/loyalty-programs",
+      "auth": true,
+      "requests": 280,
+      "errors": 0,
+      "statuses": {
+        "200": 280
+      },
+      "rps": 139.1,
+      "latencyMs": {
+        "min": 17.3,
+        "mean": 28.68,
+        "p50": 28.17,
+        "p90": 37.61,
+        "p95": 39.84,
+        "p99": 43.64,
+        "max": 47.77
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "loyaltyTransactions.list",
+      "method": "GET",
+      "path": "/loyalty-transactions",
+      "auth": true,
+      "requests": 274,
+      "errors": 0,
+      "statuses": {
+        "200": 274
+      },
+      "rps": 135.6,
+      "latencyMs": {
+        "min": 16.27,
+        "mean": 29.4,
+        "p50": 29.98,
+        "p90": 36.63,
+        "p95": 37.96,
+        "p99": 39.05,
+        "max": 42.42
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "marketingCampaigns.list",
+      "method": "GET",
+      "path": "/marketing-campaigns",
+      "auth": true,
+      "requests": 336,
+      "errors": 0,
+      "statuses": {
+        "200": 336
+      },
+      "rps": 166.5,
+      "latencyMs": {
+        "min": 9.76,
+        "mean": 23.88,
+        "p50": 25.57,
+        "p90": 30.38,
+        "p95": 32.67,
+        "p99": 38.67,
+        "max": 50.94
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "notificationTemplates.list",
+      "method": "GET",
+      "path": "/notification-templates",
+      "auth": true,
+      "requests": 339,
+      "errors": 0,
+      "statuses": {
+        "200": 339
+      },
+      "rps": 168.4,
+      "latencyMs": {
+        "min": 9.75,
+        "mean": 23.68,
+        "p50": 24.09,
+        "p90": 30.47,
+        "p95": 32.92,
+        "p99": 36.48,
+        "max": 44.51
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "partners.list",
+      "method": "GET",
+      "path": "/partners",
+      "auth": true,
+      "requests": 304,
+      "errors": 0,
+      "statuses": {
+        "200": 304
+      },
+      "rps": 150.6,
+      "latencyMs": {
+        "min": 12.71,
+        "mean": 26.48,
+        "p50": 23.61,
+        "p90": 38.6,
+        "p95": 44.51,
+        "p99": 71.08,
+        "max": 112.22
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "pricingRules.list",
+      "method": "GET",
+      "path": "/pricing-rules",
+      "auth": true,
+      "requests": 260,
+      "errors": 0,
+      "statuses": {
+        "200": 260
+      },
+      "rps": 126.6,
+      "latencyMs": {
+        "min": 17.96,
+        "mean": 31.46,
+        "p50": 29.03,
+        "p90": 41.52,
+        "p95": 48.21,
+        "p99": 65.56,
+        "max": 78.76
+      },
+      "avgResponseBytes": 57
+    },
+    {
+      "name": "users.list",
+      "method": "GET",
+      "path": "/users",
+      "auth": true,
+      "requests": 233,
+      "errors": 0,
+      "statuses": {
+        "200": 233
+      },
+      "rps": 116,
+      "latencyMs": {
+        "min": 19.33,
+        "mean": 34.44,
+        "p50": 33.69,
+        "p90": 44.67,
+        "p95": 49.97,
+        "p99": 60.02,
+        "max": 64.7
+      },
+      "avgResponseBytes": 1306
+    },
+    {
+      "name": "users.byId",
+      "method": "GET",
+      "path": "/users/6b213b8b087767956985babe",
+      "auth": true,
+      "requests": 299,
+      "errors": 0,
+      "statuses": {
+        "200": 299
+      },
+      "rps": 148.1,
+      "latencyMs": {
+        "min": 11.66,
+        "mean": 26.96,
+        "p50": 27,
+        "p90": 32.83,
+        "p95": 35.6,
+        "p99": 39.87,
+        "max": 40.92
+      },
+      "avgResponseBytes": 312
+    },
+    {
+      "name": "settings.list",
+      "method": "GET",
+      "path": "/settings",
+      "auth": true,
+      "requests": 2035,
+      "errors": 2035,
+      "statuses": {
+        "404": 2035
+      },
+      "rps": 1016.1,
+      "latencyMs": {
+        "min": 1.03,
+        "mean": 3.93,
+        "p50": 3.81,
+        "p90": 6.19,
+        "p95": 7.19,
+        "p99": 9.84,
+        "max": 21.63
+      },
+      "avgResponseBytes": 75
+    }
+  ]
+}

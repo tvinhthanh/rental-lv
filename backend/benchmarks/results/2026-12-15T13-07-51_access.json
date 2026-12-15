@@ -1,0 +1,1849 @@
+{
+  "timestamp": "2026-12-15T13:07:51.032Z",
+  "base": "http://localhost:3001/api",
+  "roles": [
+    "ANON",
+    "ADMIN",
+    "EMPLOYEE",
+    "USER",
+    "CUSTOMER"
+  ],
+  "resolvedIds": {
+    "branchId": "6b2113918e144d2213e7f229",
+    "vehicleId": "6b2113918e144d2213e7f244",
+    "vehicleSlug": "ford-ranger-xls-20l",
+    "brandId": "6b2113918e144d2213e7f234",
+    "categoryId": "6b2113918e144d2213e7f22a",
+    "priceListId": "6b2113918e144d2213e7f239",
+    "userId": "6b213b8b087767956985babe"
+  },
+  "summary": {
+    "endpoints": 52,
+    "fails": 10,
+    "findings": 42
+  },
+  "rows": [
+    {
+      "name": "auth.login",
+      "method": "POST",
+      "path": "/auth/login",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 201,
+          "ms": 79,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 201,
+          "ms": 78,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 201,
+          "ms": 82,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 201,
+          "ms": 78,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 201,
+          "ms": 79,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "auth.me",
+      "method": "GET",
+      "path": "/auth/me",
+      "access": "auth",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 1,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "vehicles.list",
+      "method": "GET",
+      "path": "/vehicles",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 2,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 2,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 2,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "vehicles.byId",
+      "method": "GET",
+      "path": "/vehicles/6b2113918e144d2213e7f244",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "vehicles.bySlug",
+      "method": "GET",
+      "path": "/vehicles/slug/ford-ranger-xls-20l",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "vehicles.byBranch",
+      "method": "GET",
+      "path": "/vehicles/branch/6b2113918e144d2213e7f229",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 14,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 9,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "branches.list",
+      "method": "GET",
+      "path": "/branches",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "branches.byId",
+      "method": "GET",
+      "path": "/branches/6b2113918e144d2213e7f229",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "brands.list",
+      "method": "GET",
+      "path": "/brands",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "brands.byId",
+      "method": "GET",
+      "path": "/brands/6b2113918e144d2213e7f234",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "vehicleCategories.list",
+      "method": "GET",
+      "path": "/vehicle-categories",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "vehicleCategories.byId",
+      "method": "GET",
+      "path": "/vehicle-categories/6b2113918e144d2213e7f22a",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "priceLists.list",
+      "method": "GET",
+      "path": "/price-lists",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 13,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 9,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "priceLists.byId",
+      "method": "GET",
+      "path": "/price-lists/6b2113918e144d2213e7f239",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "promotions.list",
+      "method": "GET",
+      "path": "/promotions",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "reviews.list",
+      "method": "GET",
+      "path": "/reviews",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "pages.list",
+      "method": "GET",
+      "path": "/pages",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "blog.posts",
+      "method": "GET",
+      "path": "/blog/posts?limit=3&status=PUBLISHED",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "blog.categories",
+      "method": "GET",
+      "path": "/blog/categories",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "settings.public",
+      "method": "GET",
+      "path": "/settings/public",
+      "access": "public",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings/public\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        },
+        "ADMIN": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings/public\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        },
+        "EMPLOYEE": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings/public\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        },
+        "USER": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings/public\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        },
+        "CUSTOMER": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings/public\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        }
+      }
+    },
+    {
+      "name": "vehicleDocuments.list",
+      "method": "GET",
+      "path": "/vehicle-documents",
+      "access": "public",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 32,
+          "verdict": "FINDING"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 10,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "maintenance.list",
+      "method": "GET",
+      "path": "/maintenance",
+      "access": "public",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 14,
+          "verdict": "FINDING"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "maintenance.byBranch",
+      "method": "GET",
+      "path": "/maintenance/branch/6b2113918e144d2213e7f229",
+      "access": "public",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "FINDING"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 3,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "depositDetails.list",
+      "method": "GET",
+      "path": "/deposit-details",
+      "access": "public",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 24,
+          "verdict": "FINDING"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 10,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 9,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "deposit.byBranch",
+      "method": "GET",
+      "path": "/deposit/branch/6b2113918e144d2213e7f229",
+      "access": "public",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 13,
+          "verdict": "FINDING"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "handover.byBranch",
+      "method": "GET",
+      "path": "/handover/branch/6b2113918e144d2213e7f229",
+      "access": "public",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "FINDING"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "returnReport.byBranch",
+      "method": "GET",
+      "path": "/return-report/branch/6b2113918e144d2213e7f229",
+      "access": "public",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "FINDING"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 4,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "auditLogs.list",
+      "method": "GET",
+      "path": "/audit-logs",
+      "access": "public",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 200,
+          "ms": 16,
+          "verdict": "FINDING"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 15,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 10,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "customers.list",
+      "method": "GET",
+      "path": "/customers",
+      "access": "auth",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 15,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 14,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 14,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "employees.list",
+      "method": "GET",
+      "path": "/employees",
+      "access": "auth",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 36,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 14,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 14,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "bookings.list",
+      "method": "GET",
+      "path": "/bookings",
+      "access": "auth",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 16,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 13,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 13,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "bookings.byBranch",
+      "method": "GET",
+      "path": "/bookings/branch/6b2113918e144d2213e7f229",
+      "access": "auth",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 1,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 9,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "contracts.byBranch",
+      "method": "GET",
+      "path": "/contracts/branch/6b2113918e144d2213e7f229",
+      "access": "auth",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 35,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 14,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 13,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 9,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "billing.invoices",
+      "method": "GET",
+      "path": "/billing/invoices",
+      "access": "auth",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 3,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 16,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "billing.invoicesByBranch",
+      "method": "GET",
+      "path": "/billing/invoices/branch/6b2113918e144d2213e7f229",
+      "access": "auth",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 10,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "billing.surcharges",
+      "method": "GET",
+      "path": "/billing/surcharges",
+      "access": "auth",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 3,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 10,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "tenants.list",
+      "method": "GET",
+      "path": "/tenants",
+      "access": "auth",
+      "sensitive": true,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "FINDING"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "FINDING"
+        }
+      }
+    },
+    {
+      "name": "subscriptionPlans.list",
+      "method": "GET",
+      "path": "/subscription-plans",
+      "access": "auth",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 1,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "notifications.list",
+      "method": "GET",
+      "path": "/notifications",
+      "access": "auth",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 43,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "notifications.unreadCount",
+      "method": "GET",
+      "path": "/notifications/unread-count",
+      "access": "auth",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 9,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "chat.conversations",
+      "method": "GET",
+      "path": "/chat/conversations",
+      "access": "auth",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 11,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "chat.history",
+      "method": "GET",
+      "path": "/chat/history",
+      "access": "auth",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 200,
+          "ms": 5,
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 200,
+          "ms": 7,
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "customerSegments.list",
+      "method": "GET",
+      "path": "/customer-segments",
+      "access": "staff",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 13,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 8,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 403,
+          "ms": 5,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "loyaltyPrograms.list",
+      "method": "GET",
+      "path": "/loyalty-programs",
+      "access": "staff",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 3,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 21,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 12,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 403,
+          "ms": 5,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "loyaltyTransactions.list",
+      "method": "GET",
+      "path": "/loyalty-transactions",
+      "access": "staff",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 1,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 16,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 10,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "marketingCampaigns.list",
+      "method": "GET",
+      "path": "/marketing-campaigns",
+      "access": "staff",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 1,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 13,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 403,
+          "ms": 6,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 403,
+          "ms": 5,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "notificationTemplates.list",
+      "method": "GET",
+      "path": "/notification-templates",
+      "access": "staff",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 14,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 403,
+          "ms": 6,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "partners.list",
+      "method": "GET",
+      "path": "/partners",
+      "access": "staff",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 13,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 10,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 403,
+          "ms": 5,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "pricingRules.list",
+      "method": "GET",
+      "path": "/pricing-rules",
+      "access": "staff",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 32,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 200,
+          "ms": 13,
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 403,
+          "ms": 5,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "users.list",
+      "method": "GET",
+      "path": "/users",
+      "access": "admin",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 2,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 15,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 403,
+          "ms": 5,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "users.byId",
+      "method": "GET",
+      "path": "/users/6b213b8b087767956985babe",
+      "access": "admin",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 401,
+          "ms": 1,
+          "msg": "{\"message\":\"Unauthorized\",\"statusCode\":401}",
+          "verdict": "PASS"
+        },
+        "ADMIN": {
+          "status": 200,
+          "ms": 6,
+          "verdict": "PASS"
+        },
+        "EMPLOYEE": {
+          "status": 403,
+          "ms": 3,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "USER": {
+          "status": 403,
+          "ms": 4,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        },
+        "CUSTOMER": {
+          "status": 403,
+          "ms": 3,
+          "msg": "{\"message\":\"Forbidden resource\",\"error\":\"Forbidden\",\"statusCode\":403}",
+          "verdict": "PASS"
+        }
+      }
+    },
+    {
+      "name": "settings.list",
+      "method": "GET",
+      "path": "/settings",
+      "access": "admin",
+      "sensitive": false,
+      "cells": {
+        "ANON": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        },
+        "ADMIN": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        },
+        "EMPLOYEE": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        },
+        "USER": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        },
+        "CUSTOMER": {
+          "status": 404,
+          "ms": 1,
+          "msg": "{\"message\":\"Cannot GET /api/settings\",\"error\":\"Not Found\",\"statusCode\":404}",
+          "verdict": "FAIL"
+        }
+      }
+    }
+  ]
+}

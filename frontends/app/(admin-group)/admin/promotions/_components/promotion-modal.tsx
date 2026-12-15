@@ -265,7 +265,7 @@ export default function PromotionModal({ open, selected, onClose, onSaved }: Pro
                         <button
                             type="submit"
                             disabled={saving}
-                            className="px-5 py-2 rounded-lg bg-purple-600 text-white font-semibold shadow hover:-translate-y-0.5 transition disabled:opacity-60"
+                            className="px-5 py-2 rounded-lg bg-purple-600 text-white font-semibold shadow transition disabled:opacity-60"
                         >
                             {saving ? "Đang lưu..." : selected ? "Lưu thay đổi" : "Tạo mới"}
                         </button>

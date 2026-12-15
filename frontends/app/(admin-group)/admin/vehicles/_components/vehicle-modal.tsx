@@ -633,7 +633,7 @@ export default function VehicleModal({ open, selected, onClose }: VehicleModalPr
                   <button
                     type="submit"
                     disabled={isPending}
-                    className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-lg disabled:opacity-50 transition-all font-semibold shadow-lg hover:shadow-xl"
+                    className="px-5 py-2.5 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg disabled:opacity-50 transition-all font-semibold shadow-lg"
                   >
                     {isPending ? "Đang lưu..." : "Lưu"}
                   </button>

@@ -132,7 +132,7 @@ export default function ExportButtons({
                 <button
                     onClick={handleExportExcel}
                     disabled={exportingExcel}
-                    className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <FileSpreadsheet className="w-4 h-4" />
                     {exportingExcel ? "Đang xuất..." : "Xuất Excel"}
@@ -142,7 +142,7 @@ export default function ExportButtons({
                 <button
                     onClick={handleExportPdf}
                     disabled={exportingPdf}
-                    className="flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                     <FileText className="w-4 h-4" />
                     {exportingPdf ? "Đang xuất..." : "Xuất PDF"}

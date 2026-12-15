@@ -69,7 +69,7 @@ export default function AdminPromotionsPage() {
             <div className="mx-auto max-w-7xl px-4 py-8">
                 <div className="mb-6 flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-extrabold tracking-wide text-white drop-shadow-md">
+                        <h1 className="text-3xl font-extrabold tracking-wide text-white">
                             Danh Sách Khuyến Mãi
                         </h1>
                         <p className="mt-1 text-sm text-slate-400">
@@ -84,7 +84,7 @@ export default function AdminPromotionsPage() {
                         </p>
                     </div>
                     <button
-                        className="px-4 py-2 rounded-lg bg-purple-600 text-white font-semibold shadow hover:-translate-y-0.5 transition"
+                        className="px-4 py-2 rounded-lg bg-purple-600 text-white font-semibold shadow transition"
                         onClick={() => {
                             setEditingPromotion(null);
                             setOpenForm(true);
@@ -110,7 +110,7 @@ export default function AdminPromotionsPage() {
                         {promotions.map((promotion) => (
                             <div
                                 key={promotion.id}
-                                className="bg-slate-900 border border-slate-700 rounded-xl p-5 hover:border-purple-400/50 hover:shadow-lg hover:shadow-purple-500/10 transition-all duration-200 flex flex-col gap-3"
+                                className="bg-slate-900 border border-slate-700 rounded-xl p-5 hover:border-purple-400/50 transition-all duration-200 flex flex-col gap-3"
                             >
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-2">

@@ -107,7 +107,7 @@ export default function AdminBlogPage() {
             <div className="mx-auto max-w-7xl px-4 py-8">
                 {/* Header */}
                 <div className="mb-6">
-                    <h1 className="text-3xl font-extrabold tracking-wide text-white drop-shadow-md mb-2">
+                    <h1 className="text-3xl font-extrabold tracking-wide text-white mb-2">
                         Quản lý Blog
                     </h1>
                     <p className="text-slate-400">
@@ -161,7 +161,7 @@ export default function AdminBlogPage() {
                                     setEditingPost(null);
                                     setOpenPostModal(true);
                                 }}
-                                className="px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-lg font-semibold flex items-center gap-2 shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                                className="px-4 py-2 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg font-semibold flex items-center gap-2 shadow-lg transition-all hover:scale-105"
                             >
                                 <Plus className="w-4 h-4" />
                                 Thêm bài viết
@@ -185,7 +185,7 @@ export default function AdminBlogPage() {
                                 {posts.map((post) => (
                                     <div
                                         key={post.id}
-                                        className="group bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-700 rounded-xl p-5 hover:border-blue-400/50 hover:shadow-lg hover:shadow-blue-500/10 transition-all duration-300"
+                                        className="group bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-700 rounded-xl p-5 hover:border-blue-400/50 transition-all duration-300"
                                     >
                                         <div className="flex items-start justify-between gap-4">
                                             <div className="flex-1 min-w-0">
@@ -253,7 +253,7 @@ export default function AdminBlogPage() {
                                     setEditingCategory(null);
                                     setOpenCategoryModal(true);
                                 }}
-                                className="px-4 py-2 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-lg font-semibold flex items-center gap-2 shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                                className="px-4 py-2 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg font-semibold flex items-center gap-2 shadow-lg transition-all hover:scale-105"
                             >
                                 <Plus className="w-4 h-4" />
                                 Thêm danh mục
@@ -277,7 +277,7 @@ export default function AdminBlogPage() {
                                 {categories.map((category) => (
                                     <div
                                         key={category.id}
-                                        className="group bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-700 rounded-xl p-5 hover:border-blue-400/50 hover:shadow-lg hover:shadow-blue-500/10 transition-all duration-300"
+                                        className="group bg-gradient-to-br from-slate-900 to-slate-800 border border-slate-700 rounded-xl p-5 hover:border-blue-400/50 transition-all duration-300"
                                     >
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="flex-1 min-w-0">

@@ -72,7 +72,7 @@ export default function AdminPartnersPage() {
             <div className="mx-auto max-w-7xl px-4 py-8">
                 <div className="mb-6 flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-extrabold tracking-wide text-white drop-shadow-md">
+                        <h1 className="text-3xl font-extrabold tracking-wide text-white">
                             Đối Tác
                         </h1>
                         <p className="mt-1 text-sm text-slate-400">
@@ -84,7 +84,7 @@ export default function AdminPartnersPage() {
                         <p className="text-lg font-semibold text-indigo-400">{total}</p>
                     </div>
                     <button
-                        className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold shadow hover:-translate-y-0.5 transition"
+                        className="px-4 py-2 rounded-lg bg-indigo-600 text-white font-semibold shadow transition"
                         onClick={() => {
                             setEditingPartner(null);
                             setOpenForm(true);

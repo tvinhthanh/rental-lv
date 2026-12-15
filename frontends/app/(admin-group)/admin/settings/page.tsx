@@ -155,7 +155,7 @@ export default function SettingsPage() {
         <div className="p-6 space-y-6">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent">
+                    <h1 className="text-3xl font-bold tracking-tight text-slate-100">
                         Cài đặt hệ thống
                     </h1>
                     <p className="text-gray-400 mt-1">Quản lý các cấu hình và API keys</p>

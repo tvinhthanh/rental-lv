@@ -228,7 +228,7 @@ export default function EmployeeDashboardPage() {
             <div className="mx-auto max-w-7xl px-3 sm:px-4 md:px-6 py-4 sm:py-6 md:py-8">
                 {/* Header */}
                 <div className="mb-4 sm:mb-6">
-                    <h1 className="text-2xl sm:text-3xl font-extrabold tracking-wide bg-gradient-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent drop-shadow-md">
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100">
                         Dashboard Nhân Viên
                     </h1>
                     <p className="mt-1 text-xs sm:text-sm text-slate-400">

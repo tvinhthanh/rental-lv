@@ -126,7 +126,7 @@ export default function InformationsPage() {
             <div className="mx-auto max-w-6xl px-4 py-8">
                 {/* Header */}
                 <div className="mb-6">
-                    <h1 className="text-3xl font-extrabold tracking-wide text-white drop-shadow-md">
+                    <h1 className="text-3xl font-extrabold tracking-wide text-white">
                         Thông Tin Chi Nhánh & Nhân Viên
                     </h1>
                     <p className="mt-1 text-sm text-slate-400">

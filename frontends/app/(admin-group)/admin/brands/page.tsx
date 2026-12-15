@@ -71,7 +71,7 @@ export default function BrandPage() {
                 {/* Header */}
                 <div className="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                        <h1 className="text-3xl font-extrabold tracking-wide text-white drop-shadow-md">
+                        <h1 className="text-3xl font-extrabold tracking-wide text-white">
                             Thương Hiệu
                         </h1>
                         <p className="mt-1 text-sm text-slate-400">
@@ -83,7 +83,7 @@ export default function BrandPage() {
                         setSelected(null);
                         setOpen(true);
                     }}
-                        className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all duration-200 hover:-translate-y-0.5"
+                        className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg shadow-lg transition-all duration-200"
                 >
                         + Thêm Thương Hiệu
                 </button>
@@ -134,7 +134,7 @@ export default function BrandPage() {
                                 <button
                                     onClick={handleLoadMore}
                                     disabled={isFetchingNextPage}
-                                    className="px-6 py-3 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="px-6 py-3 bg-cyan-700 hover:bg-cyan-800 text-white font-semibold rounded-lg shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {isFetchingNextPage ? (
                                         <span className="flex items-center gap-2">

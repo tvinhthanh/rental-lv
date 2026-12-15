@@ -83,7 +83,7 @@ export default function BlogCategoryModal({ open, selected, onClose, onSaved }: 
                 <div className="flex items-start justify-between mb-6 pb-4 border-b border-slate-700">
                     <div>
                         <p className="text-xs uppercase tracking-[0.2em] text-slate-400 mb-1">Blog Category</p>
-                        <h2 className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-cyan-400 bg-clip-text text-transparent">
+                        <h2 className="text-2xl font-bold tracking-tight text-slate-100">
                             {selected ? "Chỉnh sửa danh mục" : "Thêm danh mục"}
                         </h2>
                     </div>
@@ -146,7 +146,7 @@ export default function BlogCategoryModal({ open, selected, onClose, onSaved }: 
                         <button
                             type="submit"
                             disabled={saving}
-                            className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white rounded-lg disabled:opacity-50 font-semibold shadow-lg hover:shadow-xl transition-all hover:scale-105 disabled:hover:scale-100 flex items-center gap-2"
+                            className="px-5 py-2.5 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg disabled:opacity-50 font-semibold shadow-lg transition-all hover:scale-105 disabled:hover:scale-100 flex items-center gap-2"
                         >
                             {saving ? (
                                 <>

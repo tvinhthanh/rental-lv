@@ -213,7 +213,7 @@ export default function BrandModal({ open, selected, onClose }: any) {
                         <button
                             type="submit"
                             disabled={isPending}
-                                    className="px-5 py-2.5 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white rounded-lg disabled:opacity-50 transition-all font-semibold shadow-lg hover:shadow-xl"
+                                    className="px-5 py-2.5 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg disabled:opacity-50 transition-all font-semibold shadow-lg"
                         >
                                     {isPending ? "Đang lưu..." : "Lưu"}
                         </button>

@@ -25,7 +25,7 @@ export default function BookingCard({ booking, onClick }: any) {
         <div
             onClick={onClick}
             className="bg-slate-900 border border-slate-700 rounded-xl p-5 cursor-pointer 
-                       hover:border-blue-400/50 hover:shadow-lg hover:shadow-blue-500/10 
+                       hover:border-blue-400/50 
                        transition-all duration-200"
         >
             {/* Header */}

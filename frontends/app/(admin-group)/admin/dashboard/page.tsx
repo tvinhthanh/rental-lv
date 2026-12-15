@@ -363,10 +363,10 @@ export default function AdminDashboardPage() {
 
     const chartTabs = useMemo(() => [
         {
-            label: "Trạng Thái Xe",
+            label: "Trạng thái xe",
             component: (
                 <div className="animate-fadeIn">
-                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Phân Tích Trạng Thái Hoạt Động Của Xe</h4>
+                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Phân tích trạng thái hoạt động của xe</h4>
                     <ResponsiveContainer width="100%" height={320}>
                         <BarChart data={vehicleChartData}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#475569" />
@@ -411,10 +411,10 @@ export default function AdminDashboardPage() {
             )
         },
         {
-            label: "Trạng Thái Booking",
+            label: "Trạng thái đơn",
             component: (
                 <div className="animate-fadeIn">
-                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Tỷ Lệ Trạng Thái Đơn Đặt Xe</h4>
+                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Tỷ lệ trạng thái đơn đặt xe</h4>
                     <ResponsiveContainer width="100%" height={320}>
                         <PieChart>
                             <Pie
@@ -452,10 +452,10 @@ export default function AdminDashboardPage() {
             )
         },
         {
-            label: "Đơn Hàng",
+            label: "Đơn hàng",
             component: (
                 <div className="animate-fadeIn">
-                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Biến Động Số Lượng Đơn Đặt Xe Theo Tháng</h4>
+                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Biến động số lượng đơn đặt xe theo tháng</h4>
                     <ResponsiveContainer width="100%" height={320}>
                         <AreaChart data={stats.bookingsByMonth || []}>
                             <defs>
@@ -496,10 +496,10 @@ export default function AdminDashboardPage() {
             )
         },
         {
-            label: "Doanh Thu",
+            label: "Doanh thu",
             component: (
                 <div className="animate-fadeIn">
-                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Biểu Đồ Tăng Trưởng Doanh Thu Hàng Tháng</h4>
+                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Biểu đồ tăng trưởng doanh thu hàng tháng</h4>
                     <ResponsiveContainer width="100%" height={320}>
                         <LineChart data={stats.revenueByMonth || []}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#475569" />
@@ -536,10 +536,10 @@ export default function AdminDashboardPage() {
             )
         },
         {
-            label: "Xe / Chi Nhánh",
+            label: "Xe theo chi nhánh",
             component: (
                 <div className="animate-fadeIn">
-                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Phân Bổ Và Trạng Thái Xe Tại Các Chi Nhánh</h4>
+                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Phân bổ và trạng thái xe tại các chi nhánh</h4>
                     <ResponsiveContainer width="100%" height={320}>
                         <BarChart data={stats.vehiclesByBranch || []}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#475569" />
@@ -572,10 +572,10 @@ export default function AdminDashboardPage() {
             )
         },
         {
-            label: "NV / Chi Nhánh",
+            label: "Nhân sự theo chi nhánh",
             component: (
                 <div className="animate-fadeIn">
-                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Phân Bổ Nhân Sự Tại Các Chi Nhánh</h4>
+                    <h4 className="text-sm font-semibold text-slate-300 mb-4">Phân bổ nhân sự tại các chi nhánh</h4>
                     <ResponsiveContainer width="100%" height={320}>
                         <BarChart data={stats.employeesByBranch || []}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#475569" />
@@ -632,8 +632,8 @@ export default function AdminDashboardPage() {
                 {/* Header */}
                 <div className="mb-4 sm:mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-wide bg-gradient-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent drop-shadow-md">
-                            Dashboard Quản Trị
+                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100">
+                            Tổng quan
                         </h1>
                         <p className="mt-1 text-xs sm:text-sm text-slate-400">
                             Tổng quan hệ thống và thống kê
@@ -649,104 +649,119 @@ export default function AdminDashboardPage() {
                 )}
 
                 {/* Stats Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mb-6 sm:mb-8">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
                     {/* Tổng đơn hàng */}
-                    <div 
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === "Enter" && handleOpenDetailModal('bookings')}
                         onClick={() => handleOpenDetailModal('bookings')}
-                        className="rounded-lg sm:rounded-xl border-2 border-blue-500/30 bg-gradient-to-br from-blue-900/30 to-indigo-900/30 p-4 sm:p-5 md:p-6 cursor-pointer hover:border-blue-400/50 hover:bg-blue-900/40 transition-all shadow-lg hover:shadow-blue-500/10"
+                        className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5 cursor-pointer transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-cyan-500"
                     >
-                        <p className="text-xs uppercase text-slate-400 mb-1 sm:mb-2">Tổng Đơn Hàng</p>
-                        <p className="text-2xl sm:text-3xl font-bold text-blue-400 mb-1">
+                        <p className="text-sm text-slate-400 mb-1">Tổng đơn hàng</p>
+                        <p className="text-xl sm:text-3xl font-semibold tabular-nums text-slate-100 mb-1">
                             {stats.totalBookings}
                         </p>
                         <p className="text-xs sm:text-sm text-slate-400">
                             Hoàn thành: {stats.completedBookings} ({completionRate}%)
                         </p>
-                        <p className="text-xs text-blue-400/60 mt-1 italic">Click để xem chi tiết →</p>
                     </div>
 
                     {/* Doanh thu */}
-                    <div 
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === "Enter" && handleOpenDetailModal('invoices')}
                         onClick={() => handleOpenDetailModal('invoices')}
-                        className="rounded-lg sm:rounded-xl border-2 border-emerald-500/30 bg-gradient-to-br from-emerald-900/30 to-teal-900/30 p-4 sm:p-5 md:p-6 cursor-pointer hover:border-emerald-400/50 hover:bg-emerald-900/40 transition-all shadow-lg hover:shadow-emerald-500/10"
+                        className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5 cursor-pointer transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-cyan-500"
                     >
-                        <p className="text-xs uppercase text-slate-400 mb-1 sm:mb-2">Doanh Thu</p>
-                        <p className="text-2xl sm:text-3xl font-bold text-emerald-400 mb-1 break-words">
-                            {stats.revenue.toLocaleString("vi-VN")} đ
+                        <p className="text-sm text-slate-400 mb-1">Doanh thu</p>
+                        <p
+                            className="text-xl sm:text-3xl font-semibold tabular-nums text-slate-100 mb-1 whitespace-nowrap"
+                            title={`${stats.revenue.toLocaleString("vi-VN")} đ`}
+                        >
+                            {new Intl.NumberFormat("vi-VN", { notation: "compact", maximumFractionDigits: 1 }).format(stats.revenue)} đ
                         </p>
                         <p className="text-xs sm:text-sm text-slate-400">
                             Tổng đã thanh toán
                         </p>
-                        <p className="text-xs text-emerald-400/60 mt-1 italic">Click để xem chi tiết →</p>
                     </div>
 
                     {/* Tổng xe */}
-                    <div 
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === "Enter" && handleOpenDetailModal('vehicles')}
                         onClick={() => handleOpenDetailModal('vehicles')}
-                        className="rounded-lg sm:rounded-xl border-2 border-green-500/30 bg-gradient-to-br from-green-900/30 to-emerald-900/30 p-4 sm:p-5 md:p-6 cursor-pointer hover:border-green-400/50 hover:bg-green-900/40 transition-all shadow-lg hover:shadow-green-500/10"
+                        className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5 cursor-pointer transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-cyan-500"
                     >
-                        <p className="text-xs uppercase text-slate-400 mb-1 sm:mb-2">Tổng Xe</p>
-                        <p className="text-2xl sm:text-3xl font-bold text-green-400 mb-1">
+                        <p className="text-sm text-slate-400 mb-1">Tổng xe</p>
+                        <p className="text-xl sm:text-3xl font-semibold tabular-nums text-slate-100 mb-1">
                             {stats.totalVehicles}
                         </p>
                         <p className="text-xs sm:text-sm text-slate-400">
                             Sẵn sàng: {stats.availableVehicles}
                         </p>
-                        <p className="text-xs text-green-400/60 mt-1 italic">Click để xem chi tiết →</p>
                     </div>
 
                     {/* Khách hàng */}
-                    <div 
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === "Enter" && handleOpenDetailModal('customers')}
                         onClick={() => handleOpenDetailModal('customers')}
-                        className="rounded-lg sm:rounded-xl border-2 border-purple-500/30 bg-gradient-to-br from-purple-900/30 to-pink-900/30 p-4 sm:p-5 md:p-6 cursor-pointer hover:border-purple-400/50 hover:bg-purple-900/40 transition-all shadow-lg hover:shadow-purple-500/10"
+                        className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5 cursor-pointer transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-cyan-500"
                     >
-                        <p className="text-xs uppercase text-slate-400 mb-1 sm:mb-2">Khách Hàng</p>
-                        <p className="text-2xl sm:text-3xl font-bold text-purple-400 mb-1">
+                        <p className="text-sm text-slate-400 mb-1">Khách hàng</p>
+                        <p className="text-xl sm:text-3xl font-semibold tabular-nums text-slate-100 mb-1">
                             {stats.totalCustomers}
                         </p>
                         <p className="text-xs sm:text-sm text-slate-400">
                             Tổng số khách hàng
                         </p>
-                        <p className="text-xs text-purple-400/60 mt-1 italic">Click để xem chi tiết →</p>
                     </div>
                 </div>
 
                 {/* Secondary Stats */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mb-6 sm:mb-8">
+                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6 sm:mb-8">
                     {/* Nhân viên */}
-                    <div 
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === "Enter" && handleOpenDetailModal('employees')}
                         onClick={() => handleOpenDetailModal('employees')}
-                        className="rounded-xl border-2 border-cyan-500/30 bg-gradient-to-br from-cyan-900/30 to-blue-900/30 p-6 cursor-pointer hover:border-cyan-400/50 hover:bg-cyan-900/40 transition-all shadow-lg hover:shadow-cyan-500/10"
+                        className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5 cursor-pointer transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-cyan-500"
                     >
-                        <p className="text-xs uppercase text-slate-400 mb-2">Nhân Viên</p>
-                        <p className="text-3xl font-bold text-cyan-400 mb-1">
+                        <p className="text-sm text-slate-400 mb-1">Nhân viên</p>
+                        <p className="text-xl sm:text-3xl font-semibold tabular-nums text-slate-100 mb-1">
                             {stats.totalEmployees}
                         </p>
                         <p className="text-sm text-slate-400">
                             Tổng số nhân viên
                         </p>
-                        <p className="text-xs text-cyan-400/60 mt-1 italic">Click để xem chi tiết →</p>
                     </div>
 
                     {/* Chi nhánh */}
-                    <div 
+                    <div
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => e.key === "Enter" && handleOpenDetailModal('branches')}
                         onClick={() => handleOpenDetailModal('branches')}
-                        className="rounded-xl border-2 border-orange-500/30 bg-gradient-to-br from-orange-900/30 to-amber-900/30 p-6 cursor-pointer hover:border-orange-400/50 hover:bg-orange-900/40 transition-all shadow-lg hover:shadow-orange-500/10"
+                        className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5 cursor-pointer transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-cyan-500"
                     >
-                        <p className="text-xs uppercase text-slate-400 mb-2">Chi Nhánh</p>
-                        <p className="text-3xl font-bold text-orange-400 mb-1">
+                        <p className="text-sm text-slate-400 mb-1">Chi nhánh</p>
+                        <p className="text-xl sm:text-3xl font-semibold tabular-nums text-slate-100 mb-1">
                             {stats.activeBranches} / {stats.totalBranches}
                         </p>
                         <p className="text-sm text-slate-400">
                             Chi nhánh đang hoạt động
                         </p>
-                        <p className="text-xs text-orange-400/60 mt-1 italic">Click để xem chi tiết →</p>
                     </div>
 
                     {/* Xe đang thuê */}
-                    <div className="rounded-xl border border-slate-800 bg-gradient-to-br from-violet-900/30 to-purple-900/30 p-6">
-                        <p className="text-xs uppercase text-slate-400 mb-2">Xe Đang Thuê</p>
-                        <p className="text-3xl font-bold text-violet-400 mb-1">
+                    <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5">
+                        <p className="text-sm text-slate-400 mb-1">Xe đang thuê</p>
+                        <p className="text-xl sm:text-3xl font-semibold tabular-nums text-slate-100 mb-1">
                             {stats.rentedVehicles}
                         </p>
                         <p className="text-sm text-slate-400">
@@ -755,9 +770,9 @@ export default function AdminDashboardPage() {
                     </div>
 
                     {/* Xe bảo dưỡng */}
-                    <div className="rounded-xl border border-slate-800 bg-gradient-to-br from-yellow-900/30 to-orange-900/30 p-6">
-                        <p className="text-xs uppercase text-slate-400 mb-2">Xe Bảo Dưỡng</p>
-                        <p className="text-3xl font-bold text-yellow-400 mb-1">
+                    <div className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5">
+                        <p className="text-sm text-slate-400 mb-1">Xe bảo dưỡng</p>
+                        <p className="text-xl sm:text-3xl font-semibold tabular-nums text-slate-100 mb-1">
                             {stats.maintenanceVehicles}
                         </p>
                         <p className="text-sm text-slate-400">
@@ -772,7 +787,7 @@ export default function AdminDashboardPage() {
                         <div>
                             <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                                 <FileCheck className="w-5 h-5 text-cyan-400" />
-                                Hồ Sơ & Giấy Tờ Xe
+                                Hồ sơ & giấy tờ xe
                             </h3>
                             <p className="text-xs text-slate-400">Xem thống kê tình trạng pháp lý xe</p>
                         </div>
@@ -800,11 +815,11 @@ export default function AdminDashboardPage() {
                         {docSlide === 0 && (
                             <div 
                                 onClick={() => handleOpenVehicleModal('with-docs')}
-                                className="animate-fadeIn rounded-xl border-2 border-emerald-500/50 bg-gradient-to-br from-emerald-900/40 to-teal-900/40 p-6 cursor-pointer hover:border-emerald-400 hover:bg-emerald-900/50 transition-all shadow-lg hover:shadow-emerald-500/20"
+                                className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5 cursor-pointer transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-cyan-500"
                             >
                                 <div className="flex items-center justify-between mb-2">
-                                    <p className="text-xs uppercase text-emerald-300 font-semibold tracking-wider">Xe Sẵn Sàng</p>
-                                    <span className="px-2.5 py-1 bg-emerald-500/30 text-emerald-200 text-xs rounded-full font-semibold">✓ Có Document</span>
+                                    <p className="text-sm font-medium text-emerald-300">Xe sẵn sàng cho thuê</p>
+                                    <span className="px-2.5 py-1 bg-emerald-500/30 text-emerald-200 text-xs rounded-full font-semibold">Đủ giấy tờ</span>
                                 </div>
                                 <p className="text-4xl font-black text-emerald-300 mb-1">
                                     {stats.vehiclesWithDocuments || 0}
@@ -812,7 +827,7 @@ export default function AdminDashboardPage() {
                                 <p className="text-sm text-emerald-200/80 mb-3">
                                     Xe đã có đầy đủ giấy tờ, sẵn sàng cho thuê
                                 </p>
-                                <div className="mt-3 pt-3 border-t border-emerald-700/50 flex justify-between items-center text-xs text-emerald-300/70">
+                                <div className="mt-3 pt-3 border-t border-emerald-700/50 flex justify-between items-center text-xs text-emerald-300/90">
                                     <span>
                                         Tỷ lệ: {(() => {
                                             const total = Number(stats.totalVehicles) || 0;
@@ -820,7 +835,6 @@ export default function AdminDashboardPage() {
                                             return total > 0 ? ((withDocs / total) * 100).toFixed(1) : '0.0';
                                         })()}% tổng số xe
                                     </span>
-                                    <span className="text-emerald-400/60 italic font-medium">Click để xem chi tiết →</span>
                                 </div>
                             </div>
                         )}
@@ -829,11 +843,11 @@ export default function AdminDashboardPage() {
                         {docSlide === 1 && (
                             <div 
                                 onClick={() => handleOpenVehicleModal('without-docs')}
-                                className="animate-fadeIn rounded-xl border-2 border-orange-500/50 bg-gradient-to-br from-orange-900/40 to-amber-900/40 p-6 cursor-pointer hover:border-orange-400 hover:bg-orange-900/50 transition-all shadow-lg hover:shadow-orange-500/20"
+                                className="min-w-0 rounded-xl border border-slate-800 bg-slate-900 p-3 sm:p-5 cursor-pointer transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-cyan-500"
                             >
                                 <div className="flex items-center justify-between mb-2">
-                                    <p className="text-xs uppercase text-orange-300 font-semibold tracking-wider">Xe Chưa Có Document</p>
-                                    <span className="px-2.5 py-1 bg-orange-500/30 text-orange-200 text-xs rounded-full font-semibold">⚠ Cần Bổ Sung</span>
+                                    <p className="text-sm font-medium text-orange-300">Xe thiếu giấy tờ</p>
+                                    <span className="px-2.5 py-1 bg-orange-500/30 text-orange-200 text-xs rounded-full font-semibold">Cần bổ sung</span>
                                 </div>
                                 <p className="text-4xl font-black text-orange-300 mb-1">
                                     {stats.vehiclesWithoutDocuments || 0}
@@ -841,7 +855,7 @@ export default function AdminDashboardPage() {
                                 <p className="text-sm text-orange-200/80 mb-3">
                                     Xe chưa có đầy đủ giấy tờ, chưa thể cho thuê
                                 </p>
-                                <div className="mt-3 pt-3 border-t border-orange-700/50 flex justify-between items-center text-xs text-orange-300/70">
+                                <div className="mt-3 pt-3 border-t border-orange-700/50 flex justify-between items-center text-xs text-orange-300/90">
                                     <span>
                                         Tỷ lệ: {(() => {
                                             const total = Number(stats.totalVehicles) || 0;
@@ -849,7 +863,6 @@ export default function AdminDashboardPage() {
                                             return total > 0 ? ((withoutDocs / total) * 100).toFixed(1) : '0.0';
                                         })()}% tổng số xe
                                     </span>
-                                    <span className="text-orange-400/60 italic font-medium">Click để xem chi tiết →</span>
                                 </div>
                             </div>
                         )}
@@ -861,7 +874,7 @@ export default function AdminDashboardPage() {
                     <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 sm:p-6 shadow-xl backdrop-blur-sm">
                         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 mb-6 pb-4 border-b border-slate-800/80">
                             <div>
-                                <h3 className="text-base sm:text-lg font-bold text-white">Biểu Đồ Thống Kê Hệ Thống</h3>
+                                <h3 className="text-base sm:text-lg font-bold text-white">Biểu đồ thống kê hệ thống</h3>
                                 <p className="text-xs text-slate-400 mt-1">Chọn tab hoặc dùng nút chuyển đổi để xem các khía cạnh thống kê</p>
                             </div>
                             
@@ -873,7 +886,7 @@ export default function AdminDashboardPage() {
                                         onClick={() => setChartSlide(idx)}
                                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-all duration-200 ${
                                             chartSlide === idx
-                                                ? "bg-gradient-to-r from-indigo-600 to-cyan-500 text-white shadow-md"
+                                                ? "bg-cyan-700 text-white"
                                                 : "text-slate-400 hover:text-slate-200 hover:bg-slate-900/50"
                                         }`}
                                     >
@@ -922,7 +935,7 @@ export default function AdminDashboardPage() {
                             <div className="flex items-center justify-between p-6 border-b border-slate-700">
                                 <div>
                                     <h2 className="text-2xl font-bold text-white">
-                                        {showVehicleModal === 'with-docs' ? 'Xe Sẵn Sàng (Có Document)' : 'Xe Chưa Có Document'}
+                                        {showVehicleModal === 'with-docs' ? 'Xe đủ giấy tờ' : 'Xe thiếu giấy tờ'}
                                     </h2>
                                     <p className="text-sm text-slate-400 mt-1">
                                         {showVehicleModal === 'with-docs' 

@@ -287,7 +287,7 @@ export default function EmployeeModal({ mode, data, onClose, onSuccess }: any) {
                         <button
                             onClick={handleSubmit}
                             disabled={submitting}
-                                    className="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white rounded-lg transition-all font-semibold shadow-lg hover:shadow-xl disabled:opacity-60"
+                                    className="px-5 py-2.5 bg-cyan-700 hover:bg-cyan-800 text-white rounded-lg transition-all font-semibold shadow-lg disabled:opacity-60"
                         >
                                     {submitting ? "Đang lưu..." : mode === "create" ? "Tạo" : "Lưu"}
                         </button>

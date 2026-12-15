@@ -57,7 +57,7 @@ export default function AdminReviewsPage() {
             <div className="mx-auto max-w-7xl px-4 py-8">
                 <div className="mb-6 flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-extrabold tracking-wide text-white drop-shadow-md">
+                        <h1 className="text-3xl font-extrabold tracking-wide text-white">
                             Danh Sách Đánh Giá
                         </h1>
                         <p className="mt-1 text-sm text-slate-400">
@@ -94,7 +94,7 @@ export default function AdminReviewsPage() {
                                     setOpenModal(true);
                                 }}
                                 className="bg-slate-900 border border-slate-700 rounded-xl p-5 cursor-pointer 
-                                           hover:border-yellow-400/50 hover:shadow-lg hover:shadow-yellow-500/10 
+                                           hover:border-yellow-400/50 
                                            transition-all duration-200"
                             >
                                 <div className="flex items-center justify-between mb-4">

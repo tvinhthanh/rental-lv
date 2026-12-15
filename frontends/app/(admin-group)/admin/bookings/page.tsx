@@ -59,28 +59,20 @@ export default function AdminBookingsPage() {
         <div className="min-h-screen bg-slate-950/90 text-gray-100 p-3 sm:p-4 md:p-6">
             <div className="mx-auto max-w-7xl">
                 {/* Header */}
-                <div className="mb-4 sm:mb-6 flex flex-col gap-3 sm:gap-4">
-                    <div className="flex-1">
-                        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-wide bg-gradient-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent drop-shadow-md">
-                            Quản lý Booking
+                <div className="mb-4 sm:mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100">
+                            Đơn đặt xe
                         </h1>
-                        <p className="mt-1 text-xs sm:text-sm text-slate-400">
-                            Tất cả lượt đặt xe từ mọi chi nhánh
+                        <p className="mt-1 text-sm text-slate-400">
+                            <span className="font-medium tabular-nums text-slate-200">{total.toLocaleString("vi-VN")}</span> đơn từ tất cả chi nhánh
                         </p>
                     </div>
-                    <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-                        <div className="rounded-lg sm:rounded-xl border border-slate-700 bg-slate-900/70 px-3 sm:px-4 py-2 text-right flex-1">
-                            <p className="text-xs uppercase text-slate-500">Tổng booking</p>
-                            <p className="text-base sm:text-lg font-semibold text-blue-400">
-                                {total.toLocaleString("vi-VN")}
-                            </p>
-                        </div>
-                        <ExportButtons
-                            exportExcelUrl={`${process.env.NEXT_PUBLIC_API_ENDPOINT || 'http://localhost:3001'}/api/reports/bookings/export-excel`}
-                            exportPdfUrl={`${process.env.NEXT_PUBLIC_API_ENDPOINT || 'http://localhost:3001'}/api/reports/bookings/export-pdf`}
-                            filename="bookings-report"
-                        />
-                    </div>
+                    <ExportButtons
+                        exportExcelUrl={`${process.env.NEXT_PUBLIC_API_ENDPOINT || 'http://localhost:3001'}/api/reports/bookings/export-excel`}
+                        exportPdfUrl={`${process.env.NEXT_PUBLIC_API_ENDPOINT || 'http://localhost:3001'}/api/reports/bookings/export-pdf`}
+                        filename="bookings-report"
+                    />
                 </div>
 
                 {/* Search */}
@@ -111,7 +103,7 @@ export default function AdminBookingsPage() {
                     </div>
             ) : (
                     <>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 sm:gap-4 md:gap-5">
                             {bookings.map((b: any) => (
                             <BookingCard
                                 key={b.id}
@@ -130,7 +122,7 @@ export default function AdminBookingsPage() {
                                 <button
                                     onClick={handleLoadMore}
                                     disabled={isFetchingNextPage}
-                                    className="px-6 py-3 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="px-6 py-3 bg-cyan-700 hover:bg-cyan-800 text-white font-semibold rounded-lg shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {isFetchingNextPage ? (
                                         <span className="flex items-center gap-2">

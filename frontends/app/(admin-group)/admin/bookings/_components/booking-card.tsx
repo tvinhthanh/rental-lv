@@ -1,140 +1,79 @@
 import { getPlaceholderImage } from "@/lib/image-placeholder";
 import { translateStatus } from "@/lib/utils";
 
+/** Badge colour per booking status, so cancelled and completed bookings are told apart at a glance. */
+const STATUS_BADGE: Record<string, string> = {
+    PENDING: "bg-amber-500/10 text-amber-300 ring-amber-500/30",
+    CONFIRMED: "bg-sky-500/10 text-sky-300 ring-sky-500/30",
+    CONTRACTED: "bg-indigo-500/10 text-indigo-300 ring-indigo-500/30",
+    ONGOING: "bg-cyan-500/10 text-cyan-300 ring-cyan-500/30",
+    COMPLETED: "bg-emerald-500/10 text-emerald-300 ring-emerald-500/30",
+    CANCELLED: "bg-rose-500/10 text-rose-300 ring-rose-500/30",
+};
+
+const day = (d?: string) => (d ? new Date(d).toLocaleDateString("vi-VN") : "—");
+
 export default function BookingCard({ booking, onClick }: any) {
     const vehicle = booking.vehicle;
     const customer = booking.customer;
     const branch = booking.branch ?? vehicle?.branch;
-
-    const image =
-        Array.isArray(vehicle?.photos) && vehicle.photos.length > 0
-            ? vehicle.photos[0]
-            : getPlaceholderImage();
+    const image = Array.isArray(vehicle?.photos) && vehicle.photos.length > 0 ? vehicle.photos[0] : getPlaceholderImage();
+    const specs = [vehicle?.licensePlate, vehicle?.vehicleType, vehicle?.seatCount && `${vehicle.seatCount} chỗ`, vehicle?.color]
+        .filter(Boolean)
+        .join(" · ");
 
     return (
-        <div
+        <button
+            type="button"
             onClick={onClick}
-            className="group relative overflow-hidden rounded-2xl border border-slate-700/80 
-                       bg-gradient-to-b from-slate-900/90 via-slate-950/95 to-slate-950
-                       shadow-[0_0_25px_rgba(0,0,0,0.8)] transition cursor-pointer
-                       hover:-translate-y-1 hover:border-blue-500/70 hover:shadow-[0_0_35px_rgba(56,189,248,0.45)]"
+            className="flex w-full flex-col rounded-xl border border-slate-800 bg-slate-900 text-left transition-colors hover:border-slate-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cyan-500"
         >
-            {/* Glow frame */}
-            <div className="pointer-events-none absolute inset-0 rounded-2xl border border-blue-500/0 opacity-0 blur-sm transition group-hover:border-blue-400/40 group-hover:opacity-100" />
-
-            {/* Header strip */}
-            <div className="relative flex items-center justify-between border-b border-slate-800/80 bg-gradient-to-r from-blue-600/20 via-slate-900/60 to-purple-600/20 px-4 py-3">
-                <div className="flex items-center gap-2">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-slate-900/70 text-xs font-semibold text-blue-300 ring-1 ring-blue-400/30">
-                        BK
-                    </span>
-                    <div className="flex flex-col">
-                        <span className="text-xs uppercase tracking-wide text-slate-400">
-                            Mã Đặt Xe
-                        </span>
-                        <span className="text-sm font-semibold text-sky-300">
-                            {booking.bookingCode}
-                        </span>
-                    </div>
+            <div className="flex items-start justify-between gap-3 px-4 pt-4">
+                <div className="min-w-0">
+                    <p className="truncate font-mono text-sm font-semibold text-slate-100" title={booking.bookingCode}>
+                        {booking.bookingCode}
+                    </p>
+                    <p className="mt-0.5 truncate text-xs text-slate-400">
+                        {customer?.fullName || "Khách lẻ"}
+                        {customer?.phone ? ` · ${customer.phone}` : ""}
+                    </p>
                 </div>
+                <span
+                    className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${STATUS_BADGE[booking.status] ?? STATUS_BADGE.PENDING}`}
+                >
+                    {translateStatus(booking.status, "booking")}
+                </span>
+            </div>
 
-                <div className="rounded-full bg-slate-900/80 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-emerald-300 ring-1 ring-emerald-500/50">
-                    {translateStatus(booking.status, 'booking')}
+            <div className="flex gap-3 px-4 py-3">
+                <img src={image} alt="" className="h-14 w-20 shrink-0 rounded-md object-cover" />
+                <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-slate-200">{vehicle?.name ?? "—"}</p>
+                    <p className="mt-0.5 truncate text-xs text-slate-400" title={specs}>
+                        {specs}
+                    </p>
                 </div>
             </div>
 
-            {/* Body */}
-            <div className="relative space-y-4 px-4 pb-4 pt-3">
-                {/* Vehicle row */}
-                <div className="flex gap-3">
-                    <div className="overflow-hidden rounded-xl border border-slate-800/80">
-                        <img
-                            src={image}
-                            alt={vehicle?.name}
-                            className="h-16 w-20 object-cover transition-transform duration-300 group-hover:scale-110"
-                        />
-                    </div>
-
-                    <div className="flex flex-1 flex-col justify-between">
-                        <div>
-                            <p className="text-sm font-semibold text-gray-100">
-                                {vehicle?.name}{" "}
-                                <span className="text-xs text-slate-400">
-                                    ({vehicle?.licensePlate})
-                                </span>
-                            </p>
-                            <p className="text-xs text-slate-400">
-                                {branch?.name} • {vehicle?.vehicleType}
-                            </p>
-                        </div>
-
-                        <p className="text-xs text-slate-500">
-                            Màu: <span className="text-slate-300">{vehicle?.color || "—"}</span> •
-                            Ghế:{" "}
-                            <span className="text-slate-300">
-                                {vehicle?.seatCount ?? "—"}
-                            </span>
-                        </p>
-                    </div>
+            <dl className="grid grid-cols-2 gap-x-4 border-t border-slate-800 px-4 py-3 text-xs">
+                <div>
+                    <dt className="text-slate-400">Nhận xe</dt>
+                    <dd className="mt-0.5 tabular-nums text-slate-200">{day(booking.pickupDate)}</dd>
                 </div>
-
-                {/* Customer + date */}
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="space-y-1 rounded-xl border border-slate-800/80 bg-slate-900/70 p-2.5">
-                        <p className="text-[10px] uppercase tracking-wide text-slate-500">
-                            Khách hàng
-                        </p>
-                        <p className="truncate text-sm font-medium text-slate-100">
-                            {customer?.fullName || "Khách lẻ"}
-                        </p>
-                        <p className="truncate text-[11px] text-slate-400">
-                            {customer?.phone || customer?.email || "Không có thông tin"}
-                        </p>
-                    </div>
-
-                    <div className="space-y-1 rounded-xl border border-slate-800/80 bg-slate-900/70 p-2.5">
-                        <p className="text-[10px] uppercase tracking-wide text-slate-500">
-                            Thời gian
-                        </p>
-                        <p className="text-[11px] text-slate-300">
-                            Nhận:{" "}
-                            <span className="font-medium text-sky-300">
-                                {new Date(booking.pickupDate).toLocaleDateString("vi-VN")}
-                            </span>
-                        </p>
-                        <p className="text-[11px] text-slate-300">
-                            Trả:{" "}
-                            <span className="font-medium text-rose-300">
-                                {new Date(booking.returnDate).toLocaleDateString("vi-VN")}
-                            </span>
-                        </p>
-                    </div>
+                <div>
+                    <dt className="text-slate-400">Trả xe</dt>
+                    <dd className="mt-0.5 tabular-nums text-slate-200">{day(booking.returnDate)}</dd>
                 </div>
+            </dl>
 
-                {/* Amount & branch */}
-                <div className="flex items-end justify-between border-t border-slate-800/80 pt-3">
-                    <div className="text-xs text-slate-400">
-                        <p className="mb-0.5 text-[10px] uppercase tracking-wide text-slate-500">
-                            Chi nhánh
-                        </p>
-                        <p className="max-w-[170px] truncate text-[11px] text-slate-300">
-                            {branch?.name}
-                        </p>
-                        <p className="max-w-[170px] truncate text-[10px] text-slate-500">
-                            {branch?.address}
-                        </p>
-                    </div>
-
-                    <div className="text-right">
-                        <p className="text-[10px] uppercase tracking-wide text-slate-500">
-                            Tổng tiền
-                        </p>
-                        <p className="text-lg font-extrabold text-amber-300 drop-shadow-[0_0_10px_rgba(251,191,36,0.6)]">
-                            {booking.totalAmount?.toLocaleString("vi-VN")} đ
-                        </p>
-                    </div>
-                </div>
+            <div className="mt-auto flex items-baseline justify-between gap-3 border-t border-slate-800 px-4 py-3">
+                <span className="min-w-0 truncate text-xs text-slate-400" title={branch?.address}>
+                    {branch?.name ?? "—"}
+                </span>
+                <span className="shrink-0 whitespace-nowrap text-base font-semibold tabular-nums text-slate-100">
+                    {booking.totalAmount?.toLocaleString("vi-VN")} đ
+                </span>
             </div>
-        </div>
+        </button>
     );
 }

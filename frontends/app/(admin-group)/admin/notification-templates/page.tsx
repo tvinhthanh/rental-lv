@@ -73,7 +73,7 @@ export default function AdminNotificationTemplatesPage() {
             <div className="mx-auto max-w-7xl px-4 py-8">
                 <div className="mb-6 flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-extrabold tracking-wide text-white drop-shadow-md">
+                        <h1 className="text-3xl font-extrabold tracking-wide text-white">
                             Mẫu Thông Báo
                         </h1>
                         <p className="mt-1 text-sm text-slate-400">
@@ -85,7 +85,7 @@ export default function AdminNotificationTemplatesPage() {
                         <p className="text-lg font-semibold text-blue-400">{total}</p>
                     </div>
                     <button
-                        className="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold shadow hover:-translate-y-0.5 transition"
+                        className="px-4 py-2 rounded-lg bg-blue-600 text-white font-semibold shadow transition"
                         onClick={() => {
                             setEditingTemplate(null);
                             setOpenForm(true);

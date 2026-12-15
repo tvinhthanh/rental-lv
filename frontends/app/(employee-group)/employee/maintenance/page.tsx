@@ -130,7 +130,7 @@ export default function MaintenancePage() {
                 {/* Header */}
                 <div className="mb-4 sm:mb-6 flex flex-col gap-3 sm:gap-4">
                     <div>
-                        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-wide bg-gradient-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent drop-shadow-md">
+                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-100">
                             Quản lý Bảo Dưỡng
                         </h1>
                         <p className="mt-1 text-xs sm:text-sm text-slate-400">
@@ -165,7 +165,7 @@ export default function MaintenancePage() {
                                 <div
                                     key={m.id}
                                     onClick={() => setSelectedMaintenance(m)}
-                                    className="bg-slate-900/70 border border-slate-700 rounded-lg sm:rounded-xl p-3 sm:p-4 md:p-5 hover:border-orange-400/50 active:scale-[0.98] cursor-pointer transition-all shadow-lg hover:shadow-xl"
+                                    className="bg-slate-900/70 border border-slate-700 rounded-lg sm:rounded-xl p-3 sm:p-4 md:p-5 hover:border-orange-400/50 active:scale-[0.98] cursor-pointer transition-all shadow-lg"
                                 >
                                     {m.vehicle?.photos?.[0] && (
                                         <img
@@ -218,7 +218,7 @@ export default function MaintenancePage() {
                                 <button
                                     onClick={handleLoadMore}
                                     disabled={isFetchingNextPage}
-                                    className="w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-3 bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-700 hover:to-cyan-700 text-white text-sm sm:text-base font-semibold rounded-lg shadow-lg hover:shadow-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                    className="w-full sm:w-auto px-4 sm:px-6 py-2.5 sm:py-3 bg-cyan-700 hover:bg-cyan-800 text-white text-sm sm:text-base font-semibold rounded-lg shadow-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     {isFetchingNextPage ? (
                                         <span className="flex items-center justify-center gap-2">

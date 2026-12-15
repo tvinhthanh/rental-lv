@@ -116,7 +116,7 @@ export default function MaintenanceModal({ vehicle, maintenance, onClose }: any)
                                         {r.status === "PENDING" && (
                                             <button
                                                 onClick={() => handleComplete(r.id)}
-                                                className="w-full sm:w-auto mt-2 sm:mt-0 px-3 sm:px-4 py-2 bg-green-600 hover:bg-green-500 active:bg-green-700 rounded-lg text-white text-sm sm:text-base font-medium transition-colors"
+                                                className="w-full sm:w-auto mt-2 sm:mt-0 px-3 sm:px-4 py-2 bg-green-700 hover:bg-green-500 active:bg-green-700 rounded-lg text-white text-sm sm:text-base font-medium transition-colors"
                                             >
                                                 Hoàn tất bảo dưỡng
                                             </button>

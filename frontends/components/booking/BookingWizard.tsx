@@ -462,7 +462,7 @@ export default function BookingWizard({ vehicle, onClose, onSuccess }: BookingWi
                                         <div
                                             className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-colors ${
                                                 isCompleted
-                                                    ? "bg-green-600 border-green-600 text-white"
+                                                    ? "bg-green-700 border-green-600 text-white"
                                                     : isActive
                                                     ? "bg-blue-600 border-blue-600 text-white"
                                                     : "bg-slate-800 border-slate-700 text-slate-400"

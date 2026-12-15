@@ -131,7 +131,7 @@ export default function EmployeeCustomersPage() {
                 {/* Header */}
                 <div className="mb-6 flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-extrabold tracking-wide text-white drop-shadow-md">
+                        <h1 className="text-3xl font-extrabold tracking-wide text-white">
                             Danh Sách Khách Hàng
                         </h1>
                         <p className="mt-1 text-sm text-slate-400">
@@ -163,7 +163,7 @@ export default function EmployeeCustomersPage() {
                         <p className="text-slate-400">Chưa có khách hàng nào trong hệ thống.</p>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
                         {customers.map((customer) => (
                             <CustomerCard
                                 key={customer.id}

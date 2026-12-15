@@ -71,7 +71,7 @@ function SurchargesContent() {
                 {/* Header */}
                 <div className="mb-6 flex items-center justify-between">
                     <div>
-                        <h1 className="text-3xl font-extrabold tracking-wide text-white drop-shadow-md">
+                        <h1 className="text-3xl font-extrabold tracking-wide text-white">
                             Bàn Phụ Phí
                         </h1>
                         <p className="mt-1 text-sm text-slate-400">

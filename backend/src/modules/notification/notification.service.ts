@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { AuthUser, isStaff } from '@/common/access/access';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
@@ -106,6 +107,13 @@ export class NotificationService {
         }
 
         await this.audit.log(null, 'CREATE', 'Notification', notification.id, notification);
+        return notification;
+    }
+
+    /** Same as findOne, but only the recipient or staff may see it. */
+    async findOneFor(id: string, user: AuthUser) {
+        const notification = await this.findOne(id);
+        if (!isStaff(user) && notification.userId !== user.id) throw new ForbiddenException();
         return notification;
     }
 

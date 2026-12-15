@@ -1,7 +1,8 @@
-import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsNumber, IsOptional, IsPositive, IsString } from 'class-validator';
 
 export class RefundDepositDto {
     @IsNumber()
+    @IsPositive()
     amount!: number;
 
     @IsOptional()

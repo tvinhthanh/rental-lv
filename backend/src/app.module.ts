@@ -44,6 +44,9 @@ import { TenantModule } from './modules/tenant/tenant.module';
 import { RedisModule } from './shared/redis/redis.module';
 import { BullModule } from '@nestjs/bull';
 import { ChatModule } from './modules/chat/chat.module';
+import { SettingsModule } from './modules/settings/settings.module';
+import { AccessModule } from './common/access/access';
+import { MembershipModule } from './modules/membership/membership.module';
 
 @Module({
   imports: [
@@ -53,6 +56,7 @@ import { ChatModule } from './modules/chat/chat.module';
       redis: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
     }),
     PrismaModule,
+    AccessModule,
     AuthModule,
     UserModule,
     BranchModule,
@@ -88,7 +92,9 @@ import { ChatModule } from './modules/chat/chat.module';
     PaymentGatewayModule,
     SubscriptionPlanModule,
     TenantModule,
-    ChatModule
+    ChatModule,
+    SettingsModule,
+    MembershipModule
   ],
   providers: [
     {

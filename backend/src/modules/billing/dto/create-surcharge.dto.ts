@@ -1,4 +1,4 @@
-import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsNumber, IsOptional, IsPositive, IsString } from 'class-validator';
 
 export class CreateSurchargeDto {
     @IsString()
@@ -12,5 +12,7 @@ export class CreateSurchargeDto {
     reason?: string;
 
     @IsNumber()
+
+    @IsPositive()
     amount!: number;
 }

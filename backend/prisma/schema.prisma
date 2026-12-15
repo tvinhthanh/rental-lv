@@ -50,7 +50,11 @@ model Customer {
   nationality         String?
 
   loyaltyPoints  Int    @default(0)
+  /// Points-based tier (BASIC/SILVER/GOLD/VIP), computed from loyaltyPoints
+  loyaltyTier    String @default("BASIC")
+  /// Paid plan (BASIC/PREMIUM/VIP); only valid while membershipExpiresAt is in the future
   membershipTier String @default("BASIC")
+  membershipExpiresAt DateTime?
   totalSpent     Float  @default(0)
 
   isCorporate   Boolean @default(false)
@@ -70,6 +74,7 @@ model Customer {
   reviews             Review[]
   deposits            Deposit[]
   loyaltyTransactions LoyaltyTransaction[]
+  membershipOrders    MembershipOrder[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -891,3 +896,27 @@ generator erd {
   format   = "mermaid"
 }
 
+
+/// Purchase of a paid membership plan. Activates the plan only once PAID.
+model MembershipOrder {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  orderNo         String    @unique
+  customerId      String    @db.ObjectId
+  tier            String // PREMIUM | VIP
+  months          Int
+  amount          Float
+  method          String // STRIPE | CASH
+  status          String    @default("PENDING") // PENDING | PAID | CANCELLED
+  paymentIntentId String?
+  paidAt          DateTime?
+  startsAt        DateTime?
+  expiresAt       DateTime?
+  createdBy       String?   @db.ObjectId
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@index([customerId, status])
+  @@index([status, createdAt])
+}

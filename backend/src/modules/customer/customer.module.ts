@@ -1,12 +1,12 @@
+import { MembershipModule } from '../membership/membership.module';
 import { Module } from '@nestjs/common';
-import { AuditLogService } from '../audit-log/audit-log.service';
 import { CustomerController } from './customer.controller';
 import { CustomerService } from './customer.service';
-import { PrismaService } from '@/prisma/prisma.service';
 
 @Module({
+    imports: [MembershipModule],
     controllers: [CustomerController],
-    providers: [CustomerService, PrismaService, AuditLogService],
+    providers: [CustomerService],
     exports: [CustomerService]
 })
 export class CustomerModule { }

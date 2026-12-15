@@ -1,3 +1,4 @@
+import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
 import { Body, Controller, Delete, Get, Param, Patch, Post, Put, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { ContractService } from './contract.service';
 import { CreateContractDto } from './dto/create-contract.dto';
@@ -7,7 +8,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @Controller('contracts')
-@UseGuards(JwtAuthGuard)
+@Staff()
 export class ContractController {
     constructor(private service: ContractService) { }
 

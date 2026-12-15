@@ -98,19 +98,28 @@ export class ContractService {
 
         if (!booking) throw new NotFoundException('Booking not found');
 
-        const exists = await this.findByBooking(dto.bookingId);
-        if (exists) throw new BadRequestException('Contract already exists for this booking');
+        if (!['PENDING', 'CONFIRMED'].includes(booking.status)) {
+            throw new BadRequestException(`Cannot create a contract for a booking that is ${booking.status}`);
+        }
 
-        // 1. Tạo contract trong DB (chưa có fileUrl)
-        const contract = await this.prisma.contract.create({
+        // 1. Booking → CONTRACTED and contract row together. The conditional update stops a
+        //    contract for a booking that was cancelled meanwhile; the unique bookingId stops duplicates (409).
+        const contract = await this.prisma.$transaction(async (tx) => {
+            const { count } = await tx.booking.updateMany({
+                where: { id: booking.id, status: { in: ['PENDING', 'CONFIRMED'] } },
+                data: { status: 'CONTRACTED' }
+            });
+            if (count !== 1) throw new BadRequestException('Booking status changed, reload and try again');
+            return tx.contract.create({
             data: {
                 bookingId: dto.bookingId,
                 contractNo: this.generateContractNo(),
                 startDate: dto.startDate ? new Date(dto.startDate) : booking.pickupDate,
                 endDate: dto.endDate ? new Date(dto.endDate) : booking.returnDate,
-                totalAmount: dto.totalAmount ?? booking.totalAmount,
+                totalAmount: booking.totalAmount,
                 depositAmount: dto.depositAmount,
-                terms: dto.terms ?? 'Default rental contract terms...',
+                // Left empty when not given so the PDF uses getDefaultTerms() (the placeholder text was printed before).
+                terms: dto.terms,
                 notes: dto.notes,
                 customerSignature: dto.customerSignature,
                 employeeSignature: dto.employeeSignature,
@@ -118,6 +127,7 @@ export class ContractService {
                 fileUrl: null,
                 status: 'DRAFT'
             }
+            });
         });
 
         // 2. Generate PDF hợp đồng từ dữ liệu booking + contract
@@ -149,12 +159,6 @@ export class ContractService {
         const updated = await this.prisma.contract.update({
             where: { id: contract.id },
             data: { fileUrl }
-        });
-
-        // 5. Cập nhật trạng thái booking → CONTRACTED
-        await this.prisma.booking.update({
-            where: { id: booking.id },
-            data: { status: 'CONTRACTED' }
         });
 
         await this.audit.log(actorId ?? null, 'CREATE', 'Contract', updated.id, updated);

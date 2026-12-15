@@ -1,0 +1,20 @@
+import { ArgumentsHost, Catch, ConflictException, ExceptionFilter, HttpException, NotFoundException } from '@nestjs/common';
+import { BaseExceptionFilter } from '@nestjs/core';
+import { Prisma } from '@prisma/client';
+
+/**
+ * Maps Prisma errors that are really client errors to proper HTTP codes instead of 500:
+ *   P2002 unique violation  → 409 (e.g. second invoice/contract/deposit for the same booking)
+ *   P2025 record not found  → 404
+ *   P2034 write conflict    → 409 (concurrent update of the same record; client may retry)
+ */
+@Catch(Prisma.PrismaClientKnownRequestError)
+export class PrismaExceptionFilter extends BaseExceptionFilter implements ExceptionFilter {
+    catch(err: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
+        let mapped: HttpException | null = null;
+        if (err.code === 'P2002') mapped = new ConflictException(`Duplicate value for ${(err.meta?.target as any) ?? 'unique field'}`);
+        else if (err.code === 'P2025') mapped = new NotFoundException((err.meta?.cause as string) ?? 'Record not found');
+        else if (err.code === 'P2034') mapped = new ConflictException('Concurrent update, please retry');
+        return super.catch(mapped ?? err, host);
+    }
+}

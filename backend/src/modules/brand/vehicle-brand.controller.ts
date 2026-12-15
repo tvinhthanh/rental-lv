@@ -1,3 +1,4 @@
+import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
 import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { CreateVehicleBrandDto } from './dto/create-vehicle-brand.dto';
 import { UpdateVehicleBrandDto } from './dto/update-vehicle-brand.dto';
@@ -18,16 +19,19 @@ export class VehicleBrandController {
         return this.service.findOne(id);
     }
 
+    @AdminOnly()
     @Post()
     create(@Body() dto: CreateVehicleBrandDto) {
         return this.service.create(dto);
     }
 
+    @AdminOnly()
     @Put(':id')
     update(@Param('id') id: string, @Body() dto: UpdateVehicleBrandDto) {
         return this.service.update(id, dto);
     }
 
+    @AdminOnly()
     @Delete(':id')
     delete(@Param('id') id: string) {
         return this.service.delete(id);

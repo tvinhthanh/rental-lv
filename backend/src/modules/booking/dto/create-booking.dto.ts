@@ -1,9 +1,10 @@
 import { IsDateString, IsNotEmpty, IsOptional, IsString, IsNumber, Min } from 'class-validator';
 
 export class CreateBookingDto {
-    @IsNotEmpty()
+    /** Required for staff; customers always book for themselves (set by the controller). */
+    @IsOptional()
     @IsString()
-    customerId!: string;
+    customerId?: string;
 
     @IsNotEmpty()
     @IsString()

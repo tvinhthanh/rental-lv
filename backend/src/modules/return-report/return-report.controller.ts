@@ -1,7 +1,9 @@
+import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { ReturnReportService } from './return-report.service';
 import { CreateReturnReportDto } from './dto/create-return-report.dto';
 
+@Staff()
 @Controller('return-report')
 export class ReturnReportController {
     constructor(private service: ReturnReportService) { }

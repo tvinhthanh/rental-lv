@@ -1,12 +1,12 @@
+import { BillingModule } from '../billing/billing.module';
 import { Module } from '@nestjs/common';
 import { DepositController } from './deposit.controller';
 import { DepositService } from './deposit.service';
-import { PrismaService } from '@/prisma/prisma.service';
-import { AuditLogService } from '../audit-log/audit-log.service';
 
 @Module({
+    imports: [BillingModule],
     controllers: [DepositController],
-    providers: [DepositService, PrismaService, AuditLogService],
+    providers: [DepositService],
     exports: [DepositService]
 })
 export class DepositModule { }

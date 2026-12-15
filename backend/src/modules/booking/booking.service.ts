@@ -1,4 +1,5 @@
-import { BadRequestException, Injectable, NotFoundException, Inject, forwardRef, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Inject, forwardRef, Optional } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
@@ -10,6 +11,12 @@ import { InjectQueue } from '@nestjs/bull';
 import { Queue } from 'bull';
 import { RedisService } from '@/shared/redis/redis.service';
 import { NotificationGateway } from '../notification/notification.gateway';
+import { memberDiscountPercent } from '../membership/membership.plans';
+
+type Tx = Prisma.TransactionClient;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Vehicle states that cannot be rented out. */
+const UNRENTABLE_VEHICLE_STATUSES = ['MAINTENANCE', 'INACTIVE', 'RETIRED', 'SOLD'];
 
 @Injectable()
 export class BookingService {
@@ -28,44 +35,92 @@ export class BookingService {
         return 'BKG-' + randomBytes(4).toString('hex').toUpperCase();
     }
 
+    /** Bookings in these states hold the car. CONTRACTED was missing, so a signed booking could be double-booked. */
+    static readonly ACTIVE_STATUSES = ['PENDING', 'CONFIRMED', 'CONTRACTED', 'ONGOING'];
+
+    /** Allowed status changes. Anything else is rejected. */
+    private static readonly TRANSITIONS: Record<string, string[]> = {
+        PENDING: ['CONFIRMED', 'CONTRACTED', 'CANCELLED'],
+        CONFIRMED: ['CONTRACTED', 'CANCELLED'],
+        CONTRACTED: ['ONGOING', 'CANCELLED'],
+        ONGOING: ['COMPLETED'],
+        COMPLETED: [],
+        CANCELLED: [],
+    };
+
     //  CHECK VEHICLE AVAILABLE 
-    async checkVehicleAvailable(vehicleId: string, pickup: Date, rt: Date) {
-        const overlapping = await this.prisma.booking.findFirst({
+    /**
+     * Free if the vehicle is rentable and no active booking overlaps. Ranges are half-open,
+     * so a booking returning at 10:00 does not block one picking up at 10:00.
+     */
+    async checkVehicleAvailable(vehicleId: string, pickup: Date, rt: Date, excludeBookingId?: string, db: Tx | PrismaService = this.prisma) {
+        const vehicle = await db.vehicle.findUnique({ where: { id: vehicleId }, select: { status: true } });
+        if (!vehicle) throw new NotFoundException('Vehicle not found');
+        if (UNRENTABLE_VEHICLE_STATUSES.includes(vehicle.status)) return false;
+
+        const overlapping = await db.booking.findFirst({
             where: {
                 vehicleId,
-                status: { in: ['PENDING', 'CONFIRMED', 'ONGOING'] },
-                OR: [
-                    {
-                        pickupDate: { lte: rt },
-                        returnDate: { gte: pickup }
-                    }
-                ]
-            }
+                ...(excludeBookingId && { id: { not: excludeBookingId } }),
+                status: { in: BookingService.ACTIVE_STATUSES },
+                pickupDate: { lt: rt },
+                returnDate: { gt: pickup },
+            },
+            select: { id: true },
         });
-
         return !overlapping;
     }
 
     //  AUTO CALCULATE PRICE 
-    async calcPrice(vehicleId: string, pickup: Date, rt: Date) {
-        const vehicle = await this.prisma.vehicle.findUnique({
-            where: { id: vehicleId },
-            include: { priceList: true }
-        });
-
+    /** Whole days × daily rate. The vehicle's own override rate wins over its price list when enabled. */
+    async calcPrice(vehicleId: string, pickup: Date, rt: Date, db: Tx | PrismaService = this.prisma) {
+        const vehicle = await db.vehicle.findUnique({ where: { id: vehicleId }, include: { priceList: true } });
         if (!vehicle) throw new NotFoundException('Vehicle not found');
-        if (!vehicle.priceList) throw new BadRequestException('Vehicle has no price list');
 
-        const ms = rt.getTime() - pickup.getTime();
-        const days = Math.ceil(ms / (1000 * 60 * 60 * 24));
+        const dailyRate = vehicle.overridePriceEnabled && vehicle.overrideDailyRate
+            ? vehicle.overrideDailyRate
+            : vehicle.priceList?.dailyRate;
+        if (!dailyRate) throw new BadRequestException('Vehicle has no price list');
 
-        const base = days * vehicle.priceList.dailyRate;
-
-        return base;
+        const days = Math.max(1, Math.ceil((rt.getTime() - pickup.getTime()) / DAY_MS));
+        return Math.round(days * dailyRate);
     }
 
-    private async validatePromotion(promotionId: string) {
-        const promo = await this.prisma.promotion.findUnique({ where: { id: promotionId } });
+    /** Discount from a promotion, capped at the base amount. */
+    private promoDiscount(promo: { discountPercent: number | null; discountAmount: number | null }, base: number) {
+        const d = promo.discountPercent ? (base * promo.discountPercent) / 100 : promo.discountAmount || 0;
+        return Math.round(Math.min(d, base));
+    }
+
+    /**
+     * Takes one use of a promotion inside the transaction. The update only matches while
+     * usedCount is still what we read, so two bookings cannot both take the last use.
+     */
+    private async consumePromotion(tx: Tx, promotionId: string) {
+        const promo = await this.validatePromotion(promotionId, tx);
+        const { count } = await tx.promotion.updateMany({
+            where: { id: promotionId, usedCount: promo.usedCount },
+            data: { usedCount: { increment: 1 } },
+        });
+        if (count !== 1) throw new ConflictException('Promotion was just used by another booking, please retry');
+        return promo;
+    }
+
+    private async releasePromotion(tx: Tx | PrismaService, promotionId?: string | null) {
+        if (!promotionId) return;
+        await tx.promotion.updateMany({ where: { id: promotionId, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } });
+    }
+
+    /**
+     * Writing the vehicle document makes concurrent booking transactions for the same car
+     * conflict in MongoDB, so only one of them can commit. This works even when Redis is down.
+     */
+    private claimVehicle(tx: Tx, vehicleId: string) {
+        return tx.vehicle.update({ where: { id: vehicleId }, data: { updatedAt: new Date() }, select: { id: true } });
+    }
+
+    private async validatePromotion(promotionId: string, db: Tx | PrismaService = this.prisma) {
+        const promo = await db.promotion.findUnique({ where: { id: promotionId } });
         if (!promo) throw new BadRequestException('Promotion not found');
         if (promo.status !== 'ACTIVE') throw new BadRequestException('Promotion is not active');
 
@@ -116,10 +171,10 @@ export class BookingService {
     // ============= LIST =============
     async findAll(query: BookingQueryDto) {
         const page = Number(query.page) || 1;
-        const limit = Number(query.limit) || 20;
+        const limit = Math.min(Number(query.limit) || 20, 100);
         const skip = (page - 1) * limit;
 
-        const where: any = {};
+        const where: Prisma.BookingWhereInput = {};
 
         if (query.search) {
             where.bookingCode = { contains: query.search, mode: 'insensitive' };
@@ -197,10 +252,11 @@ export class BookingService {
 
             if (pickup >= rt) throw new BadRequestException('Invalid pickup/return date');
 
+            if (!dto.customerId) throw new BadRequestException('customerId is required');
             // Kiểm tra thông tin khách hàng - bắt buộc có số bằng lái
             const customer = await this.prisma.customer.findUnique({
                 where: { id: dto.customerId },
-                select: { id: true, fullName: true, driverLicenseNo: true, driverLicenseExpiry: true }
+                select: { id: true, fullName: true, driverLicenseNo: true, driverLicenseExpiry: true, membershipTier: true, membershipExpiresAt: true }
             });
             if (!customer) throw new BadRequestException('Customer not found');
             if (!customer.driverLicenseNo) {
@@ -214,35 +270,37 @@ export class BookingService {
                 }
             }
 
-            // check xem xe có available không 1. xe có đang có booking nào không 2. xe có đang có maintenance nào không 3. xe active không
-            const available = await this.checkVehicleAvailable(dto.vehicleId, pickup, rt);
-            if (!available) throw new BadRequestException('Vehicle not available for selected dates');
-
-            // Kiểm tra giấy tờ xe - nếu thiếu thì không cho thuê
+            // Giấy tờ xe phải đủ mới cho thuê
             await this.checkVehicleDocuments(dto.vehicleId);
 
-            const baseAmount = await this.calcPrice(dto.vehicleId, pickup, rt);
-            let discount = dto.discountAmount ?? 0;
-            let promotionId = dto.promotionId;
-
-            if (promotionId) {
-                const promo = await this.validatePromotion(promotionId);
-                const promoDiscount = promo.discountPercent
-                    ? (baseAmount * promo.discountPercent) / 100
-                    : promo.discountAmount || 0;
-                if (dto.discountAmount === undefined) {
-                    discount = promoDiscount;
+            const booking = await this.prisma.$transaction(async (tx) => {
+                await this.claimVehicle(tx, dto.vehicleId);
+                if (!(await this.checkVehicleAvailable(dto.vehicleId, pickup, rt, undefined, tx))) {
+                    throw new BadRequestException('Vehicle not available for selected dates');
                 }
-                discount = Math.min(discount, baseAmount);
-            }
 
-            const total = Math.max(baseAmount - discount, 0);
+                const baseAmount = await this.calcPrice(dto.vehicleId, pickup, rt, tx);
+                // dto.discountAmount is only kept for staff (the controller strips it for customers).
+                // Otherwise the better of the paid-plan discount and the promotion applies (no stacking);
+                // the promotion is only consumed when it is the one used.
+                const memberDiscount = Math.round((baseAmount * memberDiscountPercent(customer)) / 100);
+                let discount = dto.discountAmount ?? memberDiscount;
+                let promotionId: string | undefined;
+                if (dto.promotionId) {
+                    const candidate = await this.validatePromotion(dto.promotionId, tx);
+                    const promoValue = this.promoDiscount(candidate, baseAmount);
+                    if (dto.discountAmount !== undefined || promoValue > memberDiscount) {
+                        const promo = await this.consumePromotion(tx, dto.promotionId);
+                        promotionId = dto.promotionId;
+                        if (dto.discountAmount === undefined) discount = this.promoDiscount(promo, baseAmount);
+                    }
+                }
+                discount = Math.min(Math.round(discount), baseAmount);
 
-            const [booking] = await this.prisma.$transaction([
-                this.prisma.booking.create({
+                return tx.booking.create({
                     data: {
                         bookingCode: this.generateBookingCode(),
-                        customerId: dto.customerId,
+                        customerId: customer.id,
                         vehicleId: dto.vehicleId,
                         branchId: dto.branchId,
                         returnBranchId: dto.returnBranchId,
@@ -250,19 +308,13 @@ export class BookingService {
                         returnDate: rt,
                         baseAmount,
                         discountAmount: discount,
-                        totalAmount: total,
+                        totalAmount: baseAmount - discount,
                         promotionId,
                         note: dto.note,
                         status: 'PENDING'
                     }
-                }),
-                ...(promotionId
-                    ? [this.prisma.promotion.update({
-                        where: { id: promotionId },
-                        data: { usedCount: { increment: 1 } }
-                    })]
-                    : [])
-            ]);
+                });
+            });
 
             await this.audit.log(actorId ?? null, 'CREATE', 'Booking', booking.id, booking);
 
@@ -276,7 +328,7 @@ export class BookingService {
             });
 
             // Send notification to customer and employees (async, non-blocking)
-            this.sendBookingNotification(dto.customerId, dto.branchId, booking.bookingCode, booking.id).catch(err => {
+            this.sendBookingNotification(customer.id, dto.branchId, booking.bookingCode, booking.id).catch(err => {
                 console.error('Failed to send booking notification:', err);
             });
 
@@ -301,144 +353,144 @@ export class BookingService {
                 select: { userId: true, fullName: true }
             });
 
-            if (customer?.userId) {
-                // Emit socket event to customer
-                this.notificationGateway.emitToUser(customer.userId, 'booking:created', {
-                    bookingCode,
-                    message: `Bạn đã đặt xe thành công với mã booking: ${bookingCode}`
-                });
+            const customerMsg = `Bạn đã đặt xe thành công với mã booking: ${bookingCode}`;
+            const staffMsg = `Có đơn đặt xe mới từ ${customer?.fullName || 'Khách hàng'} - Mã booking: ${bookingCode}`;
 
-                // Create database notification record for customer
-                await this.prisma.notification.create({
-                    data: {
-                        userId: customer.userId,
-                        title: 'Đặt xe thành công',
-                        message: `Bạn đã đặt xe thành công với mã booking: ${bookingCode}`,
-                        status: 'UNREAD'
-                    }
-                });
-            }
-
-            // 2. Send notification to all employees of the branch
             const employees = await this.prisma.employee.findMany({
-                where: {
-                    branchId: branchId,
-                    userId: { not: null }
-                },
-                select: {
-                    userId: true,
-                    fullName: true
-                }
+                where: { branchId, userId: { not: null } },
+                select: { userId: true }
             });
 
-            if (employees.length > 0) {
-                const customerName = customer?.fullName || 'Khách hàng';
-
-                for (const employee of employees) {
-                    if (!employee.userId) continue;
-
-                    // Emit socket event to employee
-                    this.notificationGateway.emitToUser(employee.userId, 'booking:created', {
-                        bookingCode,
-                        message: `Có đơn đặt xe mới từ ${customerName} - Mã booking: ${bookingCode}`
-                    });
-
-                    // Create database notification record for employee
-                    await this.prisma.notification.create({
-                        data: {
-                            userId: employee.userId,
-                            title: 'Đơn đặt xe mới',
-                            message: `Có đơn đặt xe mới từ ${customerName} - Mã booking: ${bookingCode}`,
-                            status: 'UNREAD'
-                        }
-                    });
-                }
+            const rows: Prisma.NotificationCreateManyInput[] = [];
+            if (customer?.userId) {
+                this.notificationGateway.emitToUser(customer.userId, 'booking:created', { bookingCode, message: customerMsg });
+                rows.push({ userId: customer.userId, title: 'Đặt xe thành công', message: customerMsg, status: 'UNREAD' });
             }
+            for (const { userId } of employees) {
+                if (!userId) continue;
+                this.notificationGateway.emitToUser(userId, 'booking:created', { bookingCode, message: staffMsg });
+                rows.push({ userId, title: 'Đơn đặt xe mới', message: staffMsg, status: 'UNREAD' });
+            }
+            // One insert instead of one round-trip per employee.
+            if (rows.length) await this.prisma.notification.createMany({ data: rows });
         } catch (err) {
             // Ignore - notification is optional
             console.error('Error sending booking notifications:', err);
         }
     }
 
-    //  UPDATE BOOKING 
+    //  UPDATE BOOKING (staff)
+    /**
+     * Only booking details are editable here; status goes through changeStatus/cancel.
+     * Price is recalculated whenever dates, vehicle, discount or promotion change.
+     */
     async update(id: string, dto: UpdateBookingDto, actorId?: string) {
-        const before = await this.findOne(id);
+        const before = await this.prisma.booking.findUnique({ where: { id } });
+        if (!before) throw new NotFoundException('Booking not found');
+        if (!['PENDING', 'CONFIRMED', 'CONTRACTED'].includes(before.status)) {
+            throw new BadRequestException(`Cannot edit a booking that is ${before.status}`);
+        }
 
         const pickup = dto.pickupDate ? new Date(dto.pickupDate) : before.pickupDate;
         const rt = dto.returnDate ? new Date(dto.returnDate) : before.returnDate;
-
         if (pickup >= rt) throw new BadRequestException('Invalid pickup/return date');
-        if (dto.promotionId) {
-            await this.validatePromotion(dto.promotionId);
-        }
-
         const vehicleId = dto.vehicleId ?? before.vehicleId;
-        const lockToken = await this.redisService.acquireLock(`vehicle:${vehicleId}`, 10000);
-        if (!lockToken) {
-            throw new BadRequestException('Hệ thống đang xử lý giao dịch cho xe này, vui lòng thử lại sau.');
-        }
-        try {
-            if (dto.pickupDate || dto.returnDate || dto.vehicleId) {
-                const overlapping = await this.prisma.booking.findFirst({
-                    where: {
-                        id: { not: id },
-                        vehicleId,
-                        status: { in: ['PENDING', 'CONFIRMED', 'ONGOING'] },
-                        OR: [
-                            {
-                                pickupDate: { lte: rt },
-                                returnDate: { gte: pickup }
-                            }
-                        ]
-                    }
-                });
-                if (overlapping) {
+
+        const updated = await this.prisma.$transaction(async (tx) => {
+            const scheduleChanged = !!(dto.pickupDate || dto.returnDate || dto.vehicleId);
+            if (scheduleChanged) {
+                await this.claimVehicle(tx, vehicleId);
+                if (!(await this.checkVehicleAvailable(vehicleId, pickup, rt, id, tx))) {
                     throw new BadRequestException('Vehicle not available for updated dates');
                 }
             }
 
-            const updated = await this.prisma.booking.update({
+            const promotionChanged = dto.promotionId !== undefined && dto.promotionId !== before.promotionId;
+            let promo: { discountPercent: number | null; discountAmount: number | null } | null = null;
+            if (promotionChanged) {
+                await this.releasePromotion(tx, before.promotionId);
+                if (dto.promotionId) promo = await this.consumePromotion(tx, dto.promotionId);
+            } else if (before.promotionId && dto.discountAmount === undefined && scheduleChanged) {
+                promo = await tx.promotion.findUnique({ where: { id: before.promotionId } });
+            }
+
+            const baseAmount = scheduleChanged ? await this.calcPrice(vehicleId, pickup, rt, tx) : before.baseAmount;
+            let discount = dto.discountAmount ?? (promo ? this.promoDiscount(promo, baseAmount) : before.discountAmount);
+            discount = Math.min(Math.round(discount), baseAmount);
+
+            return tx.booking.update({
                 where: { id },
-                data: dto
+                data: {
+                    vehicleId,
+                    returnBranchId: dto.returnBranchId,
+                    pickupDate: pickup,
+                    returnDate: rt,
+                    note: dto.note,
+                    promotionId: promotionChanged ? dto.promotionId || null : undefined,
+                    baseAmount,
+                    discountAmount: discount,
+                    totalAmount: baseAmount - discount,
+                }
             });
-
-            await this.audit.log(actorId ?? null, 'UPDATE', 'Booking', id, {
-                before,
-                after: updated
-            });
-
-            return updated;
-        } finally {
-            await this.redisService.releaseLock(`vehicle:${vehicleId}`, lockToken);
-        }
-    }
-
-    //  CHANGE STATUS 
-    async changeStatus(id: string, status: string, actorId?: string) {
-        const updated = await this.prisma.booking.update({
-            where: { id },
-            data: { status }
         });
 
-        await this.audit.log(actorId ?? null, 'STATUS', 'Booking', id, { status });
-
+        await this.audit.log(actorId ?? null, 'UPDATE', 'Booking', id, { before, after: updated });
         return updated;
     }
 
-    //  CANCEL 
-    async cancel(id: string, reason: string, actorId?: string) {
-        const updated = await this.prisma.booking.update({
-            where: { id },
-            data: { status: 'CANCELLED', cancelReason: reason }
+    //  CHANGE STATUS (staff)
+    async changeStatus(id: string, status: string, actorId?: string) {
+        if (status === 'CANCELLED') return this.cancel(id, 'Cancelled by staff', actorId, true);
+
+        const current = await this.prisma.booking.findUnique({ where: { id }, select: { status: true } });
+        if (!current) throw new NotFoundException('Booking not found');
+        if (!BookingService.TRANSITIONS[current.status]?.includes(status)) {
+            throw new BadRequestException(`Cannot change booking from ${current.status} to ${status}`);
+        }
+
+        // Conditional update: fails if someone else changed the status in between.
+        const { count } = await this.prisma.booking.updateMany({ where: { id, status: current.status }, data: { status } });
+        if (count !== 1) throw new ConflictException('Booking status changed concurrently, please retry');
+
+        await this.audit.log(actorId ?? null, 'STATUS', 'Booking', id, { from: current.status, to: status });
+        return this.prisma.booking.findUnique({ where: { id } });
+    }
+
+    //  CANCEL
+    /** Customers may cancel before the contract is signed; staff until the car is handed over. Frees the promotion use. */
+    async cancel(id: string, reason: string | undefined, actorId?: string, byStaff = false) {
+        const current = await this.prisma.booking.findUnique({ where: { id }, select: { status: true, promotionId: true } });
+        if (!current) throw new NotFoundException('Booking not found');
+        const cancellable = byStaff ? ['PENDING', 'CONFIRMED', 'CONTRACTED'] : ['PENDING', 'CONFIRMED'];
+        if (!cancellable.includes(current.status)) {
+            throw new BadRequestException(`Cannot cancel a booking that is ${current.status}`);
+        }
+
+        await this.prisma.$transaction(async (tx) => {
+            const { count } = await tx.booking.updateMany({
+                where: { id, status: current.status },
+                data: { status: 'CANCELLED', cancelReason: reason },
+            });
+            if (count !== 1) throw new ConflictException('Booking status changed concurrently, please retry');
+            await this.releasePromotion(tx, current.promotionId);
         });
 
         await this.audit.log(actorId ?? null, 'CANCEL', 'Booking', id, { reason });
-
-        return updated;
+        return this.prisma.booking.findUnique({ where: { id } });
     }
 
-    //  DELETE 
+    //  DELETE (admin)
+    /** Only bookings that never got paperwork can be removed; anything else must be cancelled to keep the history. */
     async delete(id: string, actorId?: string) {
+        const b = await this.prisma.booking.findUnique({
+            where: { id },
+            include: { contract: true, deposit: true, invoice: true, handover: true },
+        });
+        if (!b) throw new NotFoundException('Booking not found');
+        if (b.contract || b.deposit || b.invoice || b.handover) {
+            throw new BadRequestException('Booking has contract/deposit/invoice; cancel it instead of deleting');
+        }
+        if (BookingService.ACTIVE_STATUSES.includes(b.status)) await this.releasePromotion(this.prisma, b.promotionId);
         await this.audit.log(actorId ?? null, 'DELETE', 'Booking', id);
         return this.prisma.booking.delete({ where: { id } });
     }
@@ -449,7 +501,7 @@ export class BookingService {
         const bookings = await this.prisma.booking.findMany({
             where: {
                 vehicleId,
-                status: { in: ["PENDING", "CONFIRMED", "ONGOING"] },
+                status: { in: BookingService.ACTIVE_STATUSES },
             },
             select: {
                 pickupDate: true,
@@ -514,47 +566,21 @@ export class BookingService {
     }
 
     async getByBranch(branchId: string) {
-        const [items, total] = await Promise.all([
-            this.prisma.booking.findMany({
-                where: {
-                    OR: [
-                        { branchId },
-                        { returnBranchId: branchId }
-                    ]
-                },
-                include: {
-                    customer: true,
-                    vehicle: {
-                        include: {
-                            category: true,
-                            branch: true,
-                        },
-                    },
-                    branch: true,
-                    returnBranch: true,
-                    contract: true,
-                    deposit: true,
-                    handover: true,
-                    returnReport: true,
-                    invoice: true
-                },
-                orderBy: { createdAt: 'desc' }
-            }),
-            this.prisma.booking.count({
-                where: {
-                    OR: [
-                        { branchId },
-                        { returnBranchId: branchId }
-                    ]
-                }
-            })
-        ]);
-
-        return {
-            items,
-            total
-        };
+        const items = await this.prisma.booking.findMany({
+            where: { OR: [{ branchId }, { returnBranchId: branchId }] },
+            include: {
+                customer: true,
+                vehicle: { include: { category: true, branch: true } },
+                branch: true,
+                returnBranch: true,
+                contract: true,
+                deposit: true,
+                handover: true,
+                returnReport: true,
+                invoice: true
+            },
+            orderBy: { createdAt: 'desc' }
+        });
+        return { items, total: items.length };
     }
-
-
 }

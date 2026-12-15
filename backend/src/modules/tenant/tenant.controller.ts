@@ -1,3 +1,4 @@
+import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
 import { Body, Controller, Delete, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
 import { TenantService } from './tenant.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
@@ -6,7 +7,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @Controller('tenants')
-@UseGuards(JwtAuthGuard)
+@AdminOnly()
 export class TenantController {
     constructor(private service: TenantService) { }
 

@@ -1,3 +1,4 @@
+import { AdminOnly } from '@/common/access/decorators';
 import {
   Body,
   Controller,
@@ -35,6 +36,7 @@ export class AuthController {
   }
 
   @Post('create-employee')
+  @AdminOnly()
   createEmployee(@Body() dto: RegisterDto, @Body() empDto: CreateEmployeeDto) {
     return this.authService.createEmployee(dto, empDto);
   }

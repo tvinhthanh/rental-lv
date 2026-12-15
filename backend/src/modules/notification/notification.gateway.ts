@@ -1,3 +1,4 @@
+import { jwtSecret } from '@/common/auth/jwt-secret';
 import {
     WebSocketGateway,
     WebSocketServer,
@@ -40,8 +41,8 @@ export class NotificationGateway implements OnGatewayConnection, OnGatewayDiscon
                 return;
             }
 
-            const secret = this.configService.get<string>('JWT_SECRET') || 'change-this-secret';
-            const payload = await this.jwtService.verifyAsync(token, { secret });
+            const payload = await this.jwtService.verifyAsync(token, { secret: jwtSecret() });
+            if (payload.type) throw new Error('Not an access token');
             const userId = payload.sub || payload.id;
 
             if (!userId) {

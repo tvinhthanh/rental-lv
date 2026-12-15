@@ -1,65 +1,76 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { BookingService } from './booking.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import { BookingQueryDto } from './dto/booking-query.dto';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AccessService, AuthUser, isStaff } from '@/common/access/access';
+import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
 
 @Controller('bookings')
 export class BookingController {
-    constructor(private service: BookingService) { }
+    constructor(private service: BookingService, private access: AccessService) { }
 
+    /** Staff see all bookings; customers only their own. */
     @Get()
-    @UseGuards(JwtAuthGuard)
-    list(@Query() query: BookingQueryDto) {
+    @Authenticated()
+    async list(@Query() query: BookingQueryDto, @CurrentUser() user: AuthUser) {
+        query.customerId = await this.access.scopeCustomerId(user, query.customerId);
         return this.service.findAll(query);
     }
 
-    @Get(':id')
-    @UseGuards(JwtAuthGuard)
-    detail(@Param('id') id: string) {
-        return this.service.findOne(id);
-    }
-
-    @Post()
-    @UseGuards(JwtAuthGuard)
-    create(@Body() dto: CreateBookingDto, @CurrentUser() user: any) {
-        return this.service.create(dto, user?.id);
-    }
-
-    @Put(':id')
-    @UseGuards(JwtAuthGuard)
-    update(@Param('id') id: string, @Body() dto: UpdateBookingDto, @CurrentUser() user: any) {
-        return this.service.update(id, dto, user?.id);
-    }
-
-    @Patch(':id/status')
-    @UseGuards(JwtAuthGuard)
-    changeStatus(@Param('id') id: string, @Body() body: { status: string }, @CurrentUser() user: any) {
-        return this.service.changeStatus(id, body.status, user?.id);
-    }
-
-    @Patch(':id/cancel')
-    @UseGuards(JwtAuthGuard)
-    cancel(@Param('id') id: string, @Body() body: { reason: string }, @CurrentUser() user: any) {
-        return this.service.cancel(id, body.reason, user?.id);
-    }
-
-    @Delete(':id')
-    @UseGuards(JwtAuthGuard)
-    delete(@Param('id') id: string, @CurrentUser() user: any) {
-        return this.service.delete(id, user?.id);
-    }
-
+    /** Public: which dates a car is already taken (no customer data). */
     @Get('cars/:carId')
     getDateAvailable(@Param('carId') carId: string) {
         return this.service.getDateAvailable(carId);
     }
 
-    @Get("branch/:branchId")
-    @UseGuards(JwtAuthGuard)
-    getByBranch(@Param("branchId") branchId: string) {
+    @Get('branch/:branchId')
+    @Staff()
+    getByBranch(@Param('branchId') branchId: string) {
         return this.service.getByBranch(branchId);
+    }
+
+    @Get(':id')
+    @Authenticated()
+    async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+        await this.access.assertOwnsBooking(user, id);
+        return this.service.findOne(id);
+    }
+
+    /** Customers book for themselves and cannot set their own discount. */
+    @Post()
+    @Authenticated()
+    async create(@Body() dto: CreateBookingDto, @CurrentUser() user: AuthUser) {
+        if (!isStaff(user)) {
+            dto.customerId = (await this.access.scopeCustomerId(user))!;
+            delete dto.discountAmount;
+        }
+        return this.service.create(dto, user.id);
+    }
+
+    @Put(':id')
+    @Staff()
+    update(@Param('id') id: string, @Body() dto: UpdateBookingDto, @CurrentUser() user: AuthUser) {
+        return this.service.update(id, dto, user.id);
+    }
+
+    @Patch(':id/status')
+    @Staff()
+    changeStatus(@Param('id') id: string, @Body() body: { status: string }, @CurrentUser() user: AuthUser) {
+        return this.service.changeStatus(id, body.status, user.id);
+    }
+
+    @Patch(':id/cancel')
+    @Authenticated()
+    async cancel(@Param('id') id: string, @Body() body: { reason: string }, @CurrentUser() user: AuthUser) {
+        await this.access.assertOwnsBooking(user, id);
+        return this.service.cancel(id, body?.reason, user.id, isStaff(user));
+    }
+
+    @Delete(':id')
+    @AdminOnly()
+    delete(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+        return this.service.delete(id, user.id);
     }
 }

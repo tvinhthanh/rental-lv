@@ -1,10 +1,12 @@
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AuditInterceptor } from './interceptors/audit.interceptor';
 import { AuditLogService } from './modules/audit-log/audit-log.service';
 import { RedisIoAdapter } from './common/adapters/redis-io.adapter';
+import { StripSecretsInterceptor } from './interceptors/strip-secrets.interceptor';
+import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -31,7 +33,8 @@ async function bootstrap() {
 
   //  GLOBAL AUDIT LOGGER 
   const auditService = app.get(AuditLogService);
-  app.useGlobalInterceptors(new AuditInterceptor(auditService));
+  app.useGlobalInterceptors(new AuditInterceptor(auditService), new StripSecretsInterceptor());
+  app.useGlobalFilters(new PrismaExceptionFilter(app.get(HttpAdapterHost).httpAdapter));
 
   // Configure Socket.io Redis adapter
   const redisIoAdapter = new (RedisIoAdapter as any)(app);

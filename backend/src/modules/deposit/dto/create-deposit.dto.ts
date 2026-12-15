@@ -1,13 +1,19 @@
-import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsNumber, IsOptional, IsPositive, IsString } from 'class-validator';
 
 export class CreateDepositDto {
     @IsString()
     bookingId!: string;
 
+    /** Ignored: taken from the booking. */
+
+    @IsOptional()
+
     @IsString()
-    customerId!: string;
+    customerId?: string;
 
     @IsNumber()
+
+    @IsPositive()
     totalAmount!: number;
 
     @IsOptional()

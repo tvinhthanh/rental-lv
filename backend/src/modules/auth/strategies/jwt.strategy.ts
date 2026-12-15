@@ -2,6 +2,7 @@ import { PrismaService } from '@/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
+import { jwtSecret } from '@/common/auth/jwt-secret';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -9,11 +10,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         super({
             jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
             ignoreExpiration: false,
-            secretOrKey: process.env.JWT_SECRET || 'change-this-secret'
+            secretOrKey: jwtSecret()
         });
     }
 
-    async validate(payload: { sub: string; email: string; role: string }) {
+    async validate(payload: { sub: string; email: string; role: string; type?: string }) {
+        // Only plain access tokens authenticate requests (e.g. password-reset tokens carry a type).
+        if (payload.type) return null;
+
         const user = await this.prisma.user.findUnique({
             where: { id: payload.sub }
         });

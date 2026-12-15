@@ -1,12 +1,12 @@
+import { BillingModule } from '../billing/billing.module';
 import { Module } from '@nestjs/common';
 import { ReturnReportService } from './return-report.service';
 import { ReturnReportController } from './return-report.controller';
-import { PrismaService } from '@/prisma/prisma.service';
-import { AuditLogService } from '../audit-log/audit-log.service';
 
 @Module({
+    imports: [BillingModule],
     controllers: [ReturnReportController],
-    providers: [ReturnReportService, PrismaService, AuditLogService],
+    providers: [ReturnReportService],
     exports: [ReturnReportService]
 })
 export class ReturnReportModule { }

@@ -1,4 +1,4 @@
-import { IsArray, IsInt, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsInt, IsNumber, IsOptional, IsString, Min } from 'class-validator';
 
 export class CreateReturnReportDto {
     @IsString()
@@ -6,10 +6,12 @@ export class CreateReturnReportDto {
 
     @IsOptional()
     @IsInt()
+    @Min(0)
     odoEnd?: number;
 
     @IsOptional()
     @IsInt()
+    @Min(0)
     fuelLevelEnd?: number;
 
     @IsOptional()
@@ -18,6 +20,7 @@ export class CreateReturnReportDto {
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
     extraCharge?: number;
 
     @IsOptional()
@@ -43,29 +46,36 @@ export class CreateReturnReportDto {
     // Surcharge helpers
     @IsOptional()
     @IsNumber()
+    @Min(0)
     fuelSurchargeAmount?: number;
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
     overKmSurchargeAmount?: number;
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
     damageSurchargeAmount?: number;
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
     fuelPricePerPercent?: number;
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
     overKmPricePerKm?: number;
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
     allowedKm?: number;
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
     damageCharge?: number;
 }

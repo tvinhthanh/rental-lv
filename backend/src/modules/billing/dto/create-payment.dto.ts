@@ -1,4 +1,4 @@
-import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsNumber, IsOptional, IsPositive, IsString } from 'class-validator';
 
 export class CreatePaymentDto {
     @IsString()
@@ -8,6 +8,8 @@ export class CreatePaymentDto {
     method!: string;
 
     @IsNumber()
+
+    @IsPositive()
     amount!: number;
 
     @IsOptional()

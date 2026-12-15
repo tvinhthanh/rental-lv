@@ -1,6 +1,6 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BillingService } from '../billing/billing.service';
 import { PrismaService } from '@/prisma/prisma.service';
-import { Prisma } from '@prisma/client';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateDepositDto } from './dto/create-deposit.dto';
 import { CreateDepositDetailDto } from './dto/create-deposit-detail.dto';
@@ -11,7 +11,8 @@ import { ApplySurchargeDto } from './dto/apply-surcharge.dto';
 export class DepositService {
     constructor(
         private prisma: PrismaService,
-        private audit: AuditLogService
+        private audit: AuditLogService,
+        private billing: BillingService
     ) { }
 
     async findByBooking(bookingId: string) {
@@ -36,29 +37,20 @@ export class DepositService {
         });
     }
 
+    /** One deposit per booking; the customer comes from the booking, not from the request. */
     async create(dto: CreateDepositDto, actorId?: string) {
-        const booking = await this.prisma.booking.findUnique({
-            where: { id: dto.bookingId }
-        });
+        const booking = await this.prisma.booking.findUnique({ where: { id: dto.bookingId } });
         if (!booking) throw new NotFoundException('Booking not found');
-
-        const customer = await this.prisma.customer.findUnique({
-            where: { id: dto.customerId }
-        });
-        if (!customer) throw new NotFoundException('Customer not found');
-
-        const exists = await this.prisma.deposit.findUnique({
-            where: { bookingId: dto.bookingId }
-        });
-        if (exists) {
-            throw new BadRequestException('Deposit already exists for this booking');
+        if (booking.status === 'CANCELLED' || booking.status === 'COMPLETED') {
+            throw new BadRequestException(`Booking is ${booking.status}`);
         }
 
+        // The unique index on bookingId rejects a concurrent duplicate (mapped to 409).
         const deposit = await this.prisma.deposit.create({
             data: {
                 bookingId: dto.bookingId,
-                customerId: dto.customerId,
-                totalAmount: dto.totalAmount,
+                customerId: booking.customerId,
+                totalAmount: Math.round(dto.totalAmount),
                 usedAmount: 0,
                 refundedAmount: 0,
                 paymentMethod: dto.paymentMethod,
@@ -68,19 +60,6 @@ export class DepositService {
         });
 
         await this.audit.log(actorId ?? null, 'CREATE', 'Deposit', deposit.id, deposit);
-
-        // Check nếu đã có handover → chuyển booking sang ONGOING
-        const handover = await this.prisma.handover.findUnique({
-            where: { bookingId: dto.bookingId }
-        });
-
-        if (handover) {
-            await this.prisma.booking.update({
-                where: { id: dto.bookingId },
-                data: { status: 'ONGOING' }
-            });
-        }
-
         return deposit;
     }
 
@@ -114,132 +93,74 @@ export class DepositService {
         });
     }
 
+    /**
+     * Refund part of the remaining deposit. The update only matches if the deposit is unchanged
+     * since we read it, so two concurrent refunds cannot both pass the balance check.
+     */
     async refund(id: string, dto: RefundDepositDto, actorId?: string) {
-        const deposit = await this.prisma.deposit.findUnique({
-            where: { id },
-            select: {
-                id: true,
-                totalAmount: true,
-                usedAmount: true,
-                refundedAmount: true,
-                status: true
-            }
-        });
-        if (!deposit) throw new NotFoundException('Deposit not found');
+        const amount = Math.round(dto.amount);
+        const updated = await this.prisma.$transaction(async (tx) => {
+            const deposit = await tx.deposit.findUnique({ where: { id } });
+            if (!deposit) throw new NotFoundException('Deposit not found');
+            const remaining = deposit.totalAmount - deposit.usedAmount - deposit.refundedAmount;
+            if (amount > remaining) throw new BadRequestException(`Refund exceeds remaining deposit (${remaining})`);
 
-        const remaining = deposit.totalAmount - deposit.usedAmount - deposit.refundedAmount;
-        if (dto.amount > remaining) throw new BadRequestException('Refund exceeds remaining deposit');
+            const refundedAmount = deposit.refundedAmount + amount;
+            const { count } = await tx.deposit.updateMany({
+                where: { id, usedAmount: deposit.usedAmount, refundedAmount: deposit.refundedAmount },
+                data: {
+                    refundedAmount,
+                    status: deposit.usedAmount + refundedAmount >= deposit.totalAmount ? 'REFUNDED' : deposit.status
+                }
+            });
+            if (count !== 1) throw new ConflictException('Deposit was modified concurrently, please retry');
 
-        const updateData: any = {
-            refundedAmount: deposit.refundedAmount + dto.amount,
-            status: deposit.refundedAmount + dto.amount >= deposit.totalAmount ? 'REFUNDED' : deposit.status
-        };
-
-        const updated = await this.prisma.deposit.update({
-            where: { id },
-            data: updateData
+            await tx.depositDetail.create({
+                data: { depositId: id, itemType: 'REFUND', amount: -amount, notes: dto.note ?? 'Refund to customer' }
+            });
+            return tx.deposit.findUnique({ where: { id } });
         });
 
-        await this.prisma.depositDetail.create({
-            data: {
-                depositId: id,
-                itemType: 'REFUND',
-                amount: -dto.amount,
-                notes: dto.note ?? 'Refund to customer'
-            }
-        });
-
-        await this.audit.log(actorId ?? null, 'REFUND', 'Deposit', id, {
-            amount: dto.amount,
-            before: deposit,
-            after: updated
-        });
-
+        await this.audit.log(actorId ?? null, 'REFUND', 'Deposit', id, { amount, after: updated });
         return updated;
     }
 
+    /**
+     * Pay a surcharge of this booking's invoice from the deposit. Goes through the invoice's
+     * depositApplied so the invoice total drops by the same amount the deposit is used —
+     * previously the deposit was used but the customer was still charged in full.
+     */
     async applySurcharge(id: string, dto: ApplySurchargeDto, actorId?: string) {
-        const deposit = await this.prisma.deposit.findUnique({
-            where: { id },
-            select: {
-                id: true,
-                totalAmount: true,
-                usedAmount: true,
-                refundedAmount: true,
-                status: true
+        const amount = Math.round(dto.amount);
+        const updated = await this.prisma.$transaction(async (tx) => {
+            const deposit = await tx.deposit.findUnique({ where: { id } });
+            if (!deposit) throw new NotFoundException('Deposit not found');
+
+            const surcharge = await tx.surcharge.findUnique({ where: { id: dto.surchargeId }, include: { invoice: true } });
+            if (!surcharge || surcharge.invoice.bookingId !== deposit.bookingId) {
+                throw new BadRequestException('Surcharge does not belong to this booking');
             }
-        });
-        if (!deposit) throw new NotFoundException('Deposit not found');
+            if (amount > surcharge.amount) throw new BadRequestException('Amount exceeds the surcharge');
 
-        const remaining = deposit.totalAmount - deposit.usedAmount - deposit.refundedAmount;
-        if (dto.amount > remaining) throw new BadRequestException('Amount exceeds remaining deposit');
-
-        const updated = await this.prisma.deposit.update({
-            where: { id },
-            data: {
-                usedAmount: deposit.usedAmount + dto.amount
-            }
+            await this.billing.applyDepositTx(tx, surcharge.invoiceId, surcharge.invoice.depositApplied + amount);
+            await this.billing.recalcInvoiceTotals(surcharge.invoiceId, tx);
+            return tx.deposit.findUnique({ where: { id } });
         });
 
-        await this.prisma.depositDetail.create({
-            data: {
-                depositId: id,
-                itemType: 'SURCHARGE',
-                surchargeId: dto.surchargeId,
-                identifier: dto.surchargeId,
-                amount: -dto.amount,
-                notes: dto.note ?? 'Applied to surcharge'
-            }
-        });
-
-        await this.audit.log(actorId ?? null, 'APPLY_SURCHARGE', 'Deposit', id, {
-            surchargeId: dto.surchargeId,
-            amount: dto.amount,
-            before: deposit,
-            after: updated
-        });
-
+        await this.audit.log(actorId ?? null, 'APPLY_SURCHARGE', 'Deposit', id, { surchargeId: dto.surchargeId, amount, after: updated });
         return updated;
     }
 
     async findByBranch(branchId: string) {
-        const [items, total] = await Promise.all([
-            this.prisma.deposit.findMany({
-                where: {
-                    booking: {
-                        branchId
-                    }
-                },
-                include: {
-                    booking: {
-                        include: {
-                            customer: true,
-                            vehicle: {
-                                include: {
-                                    category: true,
-                                    branch: true
-                                }
-                            },
-                            branch: true
-                        }
-                    },
-                    customer: true,
-                    items: true
-                },
-                orderBy: { createdAt: 'desc' }
-            }),
-            this.prisma.deposit.count({
-                where: {
-                    booking: {
-                        branchId
-                    }
-                }
-            })
-        ]);
-
-        return {
-            items,
-            total
-        };
+        const items = await this.prisma.deposit.findMany({
+            where: { booking: { branchId } },
+            include: {
+                booking: { include: { customer: true, vehicle: { include: { category: true, branch: true } }, branch: true } },
+                customer: true,
+                items: true
+            },
+            orderBy: { createdAt: 'desc' }
+        });
+        return { items, total: items.length };
     }
 }

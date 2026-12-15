@@ -1,223 +1,230 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
+import { Injectable, BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Stripe from 'stripe';
 import { PrismaService } from '@/prisma/prisma.service';
+import { BillingService } from '../billing/billing.service';
+
+/** Stripe zero-decimal currencies: the amount is already in the smallest unit (no ×100). */
+const ZERO_DECIMAL = new Set(['vnd', 'jpy', 'krw', 'clp', 'pyg', 'ugx', 'xaf', 'xof', 'bif', 'djf', 'gnf', 'kmf', 'mga', 'rwf', 'vuv', 'xpf']);
+const toMinor = (amount: number, currency: string) => Math.round(ZERO_DECIMAL.has(currency) ? amount : amount * 100);
+const fromMinor = (amount: number, currency: string) => (ZERO_DECIMAL.has(currency) ? amount : amount / 100);
 
 @Injectable()
 export class PaymentGatewayService {
+  private readonly logger = new Logger(PaymentGatewayService.name);
   private stripe: Stripe | null = null;
 
   constructor(
     private configService: ConfigService,
     private prisma: PrismaService,
+    private billing: BillingService,
   ) {
     const stripeSecretKey = this.configService.get<string>('STRIPE_SECRET_KEY');
     if (!stripeSecretKey) {
-      console.warn('⚠️ STRIPE_SECRET_KEY not found in environment variables');
+      this.logger.warn('STRIPE_SECRET_KEY not found in environment variables');
     } else {
-      this.stripe = new Stripe(stripeSecretKey, {
-        apiVersion: '2026-02-25.clover' as any,
-      });
+      this.stripe = new Stripe(stripeSecretKey, { apiVersion: '2026-02-25.clover' as any });
     }
   }
 
+  /** Success handlers for payment intents that are not invoice payments (metadata.kind). */
+  private handlers = new Map<string, (p: { metadata: Record<string, string>; amount: number; paymentIntentId: string }) => Promise<void>>();
+
+  onPaymentSucceeded(kind: string, handler: (p: { metadata: Record<string, string>; amount: number; paymentIntentId: string }) => Promise<void>) {
+    this.handlers.set(kind, handler);
+  }
+
+  /** A placeholder key such as "your-stripe-secret-key" counts as not configured. */
+  isConfigured() {
+    return !!this.stripe && (this.configService.get<string>('STRIPE_SECRET_KEY') ?? '').startsWith('sk_');
+  }
+
+  /** Generic intent for any server-priced purchase; the caller routes the webhook via metadata.kind. */
+  async createIntent(opts: { amount: number; currency?: string; description: string; metadata: Record<string, string> }) {
+    if (!this.isConfigured()) throw new BadRequestException('Stripe is not configured');
+    const currency = (opts.currency ?? 'vnd').toLowerCase();
+    return this.client.paymentIntents.create({
+      amount: toMinor(opts.amount, currency),
+      currency,
+      metadata: opts.metadata,
+      description: opts.description,
+      automatic_payment_methods: { enabled: true },
+    });
+  }
+
+  /** Best effort: an intent that already succeeded or was cancelled cannot be cancelled again. */
+  async cancelIntent(id: string) {
+    if (!this.isConfigured()) return;
+    try {
+      await this.client.paymentIntents.cancel(id);
+    } catch (err: any) {
+      this.logger.warn(`Could not cancel payment intent ${id}: ${err?.message ?? err}`);
+    }
+  }
+
+  private get client(): Stripe {
+    if (!this.stripe || !this.isConfigured()) throw new BadRequestException('Stripe is not configured');
+    return this.stripe;
+  }
+
   /**
-   * Tạo Stripe Payment Intent
+   * Tạo Payment Intent cho số tiền còn nợ của hoá đơn (tính ở server).
+   * `amount` chỉ để trả một phần và không được vượt quá số còn nợ.
    */
-  async createPaymentIntent(invoiceId: string, amount: number, currency: string = 'vnd') {
-    if (!this.stripe) {
-      throw new BadRequestException('Stripe is not configured');
+  async createPaymentIntent(invoiceId: string, amount: number | undefined, currency = 'vnd') {
+    const stripe = this.client;
+    currency = currency.toLowerCase();
+
+    const invoice = await this.prisma.invoice.findUnique({ where: { id: invoiceId } });
+    if (!invoice) throw new NotFoundException('Invoice not found');
+    if (invoice.status === 'PAID' || invoice.status === 'CANCELLED') {
+      throw new BadRequestException(`Invoice is ${invoice.status}`);
     }
 
-    const invoice = await this.prisma.invoice.findUnique({
-      where: { id: invoiceId },
-      include: { customer: true, booking: true },
-    });
-
-    if (!invoice) {
-      throw new BadRequestException('Invoice not found');
+    const outstanding = invoice.totalAmount - (await this.billing.paidAmount(this.prisma, invoiceId));
+    if (outstanding <= 0) throw new BadRequestException('Nothing left to pay');
+    const charge = amount ?? outstanding;
+    if (!(charge > 0) || charge > outstanding) {
+      throw new BadRequestException(`Amount must be between 1 and ${outstanding}`);
     }
 
-    // Convert VND to cents (Stripe uses smallest currency unit)
-    // Note: VND doesn't have cents, so we use the amount directly
-    // For other currencies, multiply by 100 to convert to cents
-    const amountInSmallestUnit = currency === 'vnd' ? Math.round(amount) : Math.round(amount * 100);
-
-    const paymentIntent = await this.stripe.paymentIntents.create({
-      amount: amountInSmallestUnit,
-      currency: currency === 'vnd' ? 'vnd' : currency,
-      metadata: {
-        invoiceId,
-        bookingId: invoice.bookingId,
-        customerId: invoice.customerId,
-        invoiceNo: invoice.invoiceNo,
-      },
+    const paymentIntent = await stripe.paymentIntents.create({
+      amount: toMinor(charge, currency),
+      currency,
+      metadata: { kind: 'invoice', invoiceId, bookingId: invoice.bookingId, customerId: invoice.customerId, invoiceNo: invoice.invoiceNo },
       description: `Thanh toán hóa đơn ${invoice.invoiceNo}`,
-      automatic_payment_methods: {
-        enabled: true,
-      },
+      automatic_payment_methods: { enabled: true },
     });
 
-    // Lưu payment intent ID vào database
     await this.prisma.payment.create({
       data: {
         invoiceId,
         method: 'STRIPE',
-        amount,
+        amount: charge,
         referenceNo: paymentIntent.id,
         status: 'PENDING',
         note: `Stripe Payment Intent: ${paymentIntent.id}`,
       },
     });
 
-    return {
-      clientSecret: paymentIntent.client_secret,
-      paymentIntentId: paymentIntent.id,
-    };
+    return { clientSecret: paymentIntent.client_secret, paymentIntentId: paymentIntent.id, amount: charge };
   }
 
-  /**
-   * Xác thực webhook từ Stripe
-   */
   async verifyWebhook(signature: string, body: string): Promise<Stripe.Event> {
-    if (!this.stripe) {
-      throw new BadRequestException('Stripe is not configured');
-    }
-
+    const stripe = this.client;
     const webhookSecret = this.configService.get<string>('STRIPE_WEBHOOK_SECRET');
-    if (!webhookSecret) {
-      throw new BadRequestException('STRIPE_WEBHOOK_SECRET not configured');
-    }
+    if (!webhookSecret) throw new BadRequestException('STRIPE_WEBHOOK_SECRET not configured');
 
     try {
-      return this.stripe.webhooks.constructEvent(body, signature, webhookSecret);
+      return stripe.webhooks.constructEvent(body, signature, webhookSecret);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Unknown error';
       throw new BadRequestException(`Webhook signature verification failed: ${errorMessage}`);
     }
   }
 
-  /**
-   * Xử lý webhook events từ Stripe
-   */
   async handleWebhookEvent(event: Stripe.Event) {
     switch (event.type) {
       case 'payment_intent.succeeded':
-        await this.handlePaymentSuccess(event.data.object as Stripe.PaymentIntent);
-        break;
+        return this.handlePaymentSuccess(event.data.object as Stripe.PaymentIntent);
       case 'payment_intent.payment_failed':
-        await this.handlePaymentFailed(event.data.object as Stripe.PaymentIntent);
-        break;
+        return this.handlePaymentFailed(event.data.object as Stripe.PaymentIntent);
       case 'charge.refunded':
-        await this.handleRefund(event.data.object as Stripe.Charge);
-        break;
+        return this.handleRefund(event.data.object as Stripe.Charge);
       default:
-        console.log(`Unhandled event type: ${event.type}`);
+        this.logger.debug(`Unhandled event type: ${event.type}`);
     }
   }
 
   /**
-   * Xử lý khi thanh toán thành công
+   * Idempotent: only a PENDING row moves to SUCCESS, so a webhook delivered twice is counted once.
+   * The stored amount is what Stripe actually received.
    */
-  private async handlePaymentSuccess(paymentIntent: Stripe.PaymentIntent) {
-    const invoiceId = paymentIntent.metadata?.invoiceId;
+  private async handlePaymentSuccess(pi: Stripe.PaymentIntent) {
+    const kind = pi.metadata?.kind;
+    if (kind && kind !== 'invoice') {
+      const handler = this.handlers.get(kind);
+      if (!handler) {
+        this.logger.error(`No handler for payment kind "${kind}" (intent ${pi.id})`);
+        return;
+      }
+      return handler({ metadata: pi.metadata, amount: fromMinor(pi.amount_received, pi.currency), paymentIntentId: pi.id });
+    }
+
+    const invoiceId = pi.metadata?.invoiceId;
     if (!invoiceId) {
-      console.error('Invoice ID not found in payment intent metadata');
+      this.logger.error(`Invoice ID missing in payment intent ${pi.id} metadata`);
       return;
     }
 
-    // Update payment status
-    await this.prisma.payment.updateMany({
-      where: {
-        referenceNo: paymentIntent.id,
-        status: 'PENDING',
-      },
-      data: {
-        status: 'SUCCESS',
-        paidAt: new Date(),
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.payment.updateMany({
+        where: { referenceNo: pi.id, status: 'PENDING' },
+        data: { status: 'SUCCESS', paidAt: new Date(), amount: fromMinor(pi.amount_received, pi.currency) },
+      });
+      if (count) await this.billing.recalcInvoiceTotals(invoiceId, tx);
     });
-
-    // Update invoice status
-    const invoice = await this.prisma.invoice.findUnique({
-      where: { id: invoiceId },
-      include: { payments: true },
-    });
-
-    if (invoice) {
-      const totalPaid = invoice.payments
-        .filter((p: any) => p.status === 'SUCCESS')
-        .reduce((sum: number, p: any) => sum + p.amount, 0);
-
-      if (totalPaid >= invoice.totalAmount) {
-        await this.prisma.invoice.update({
-          where: { id: invoiceId },
-          data: { status: 'PAID' },
-        });
-      } else {
-        await this.prisma.invoice.update({
-          where: { id: invoiceId },
-          data: { status: 'PARTIAL' },
-        });
-      }
-    }
   }
 
-  /**
-   * Xử lý khi thanh toán thất bại
-   */
-  private async handlePaymentFailed(paymentIntent: Stripe.PaymentIntent) {
+  private async handlePaymentFailed(pi: Stripe.PaymentIntent) {
     await this.prisma.payment.updateMany({
-      where: {
-        referenceNo: paymentIntent.id,
-        status: 'PENDING',
-      },
-      data: {
-        status: 'FAILED',
-      },
+      where: { referenceNo: pi.id, status: 'PENDING' },
+      data: { status: 'FAILED' },
     });
   }
 
   /**
-   * Xử lý refund
+   * Records each Stripe refund as a negative SUCCESS payment (once per refund id),
+   * so the paid total and invoice status reflect the money given back.
    */
   private async handleRefund(charge: Stripe.Charge) {
-    // Implement refund logic if needed
-    console.log('Refund processed:', charge.id);
+    const piId = typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+    if (!piId) return;
+    const original = await this.prisma.payment.findFirst({ where: { referenceNo: piId, method: 'STRIPE' } });
+    if (!original) return;
+
+    const refunds = charge.refunds?.data ?? [];
+    await this.prisma.$transaction(async (tx) => {
+      let added = 0;
+      for (const r of refunds) {
+        if (r.status !== 'succeeded') continue;
+        const exists = await tx.payment.findFirst({ where: { referenceNo: r.id }, select: { id: true } });
+        if (exists) continue;
+        await tx.payment.create({
+          data: {
+            invoiceId: original.invoiceId,
+            method: 'STRIPE_REFUND',
+            amount: -fromMinor(r.amount, r.currency),
+            referenceNo: r.id,
+            status: 'SUCCESS',
+            note: `Stripe refund for ${piId}`,
+          },
+        });
+        added++;
+      }
+      if (added) await this.billing.recalcInvoiceTotals(original.invoiceId, tx);
+    });
   }
 
-  /**
-   * Lấy thông tin payment intent
-   */
   async getPaymentIntent(paymentIntentId: string) {
-    if (!this.stripe) {
-      throw new BadRequestException('Stripe is not configured');
-    }
-
-    return await this.stripe.paymentIntents.retrieve(paymentIntentId);
+    return this.client.paymentIntents.retrieve(paymentIntentId);
   }
 
-  /**
-   * Tạo refund
-   */
+  /** Refund (admin). The DB is updated when Stripe confirms via the charge.refunded webhook. */
   async createRefund(paymentId: string, amount?: number) {
-    if (!this.stripe) {
-      throw new BadRequestException('Stripe is not configured');
+    const stripe = this.client;
+    const payment = await this.prisma.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || !payment.referenceNo || payment.method !== 'STRIPE' || payment.status !== 'SUCCESS') {
+      throw new BadRequestException('Only successful Stripe payments can be refunded');
+    }
+    if (amount !== undefined && !(amount > 0 && amount <= payment.amount)) {
+      throw new BadRequestException(`Refund amount must be between 1 and ${payment.amount}`);
     }
 
-    const payment = await this.prisma.payment.findUnique({
-      where: { id: paymentId },
-    });
-
-    if (!payment || !payment.referenceNo) {
-      throw new BadRequestException('Payment not found or invalid');
-    }
-
-    const refund = await this.stripe.refunds.create({
+    const pi = await stripe.paymentIntents.retrieve(payment.referenceNo);
+    return stripe.refunds.create({
       payment_intent: payment.referenceNo,
-      amount: amount ? Math.round(amount * 100) : undefined, // Convert to cents if amount specified
+      amount: amount !== undefined ? toMinor(amount, pi.currency) : undefined,
     });
-
-    return refund;
   }
 }

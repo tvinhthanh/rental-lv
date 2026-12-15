@@ -5,6 +5,8 @@ import { CreateNotificationDto } from './dto/create-notification.dto';
 import { UpdateNotificationDto } from './dto/update-notification.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AuthUser, isStaff } from '@/common/access/access';
+import { Staff } from '@/common/access/decorators';
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
@@ -13,10 +15,8 @@ export class NotificationController {
 
     @Get()
     list(@Query() query: NotificationQueryDto, @CurrentUser() user: any) {
-        // If no userId in query, use current user's ID
-        if (!query.userId) {
-            query.userId = user.id;
-        }
+        // Staff may look up another user's notifications; everyone else only sees their own.
+        if (!isStaff(user) || !query.userId) query.userId = user.id;
         return this.service.findAll(query);
     }
 
@@ -26,11 +26,12 @@ export class NotificationController {
     }
 
     @Get(':id')
-    detail(@Param('id') id: string) {
-        return this.service.findOne(id);
+    detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+        return this.service.findOneFor(id, user);
     }
 
     @Post()
+    @Staff()
     create(@Body() dto: CreateNotificationDto) {
         return this.service.create(dto);
     }
@@ -46,13 +47,15 @@ export class NotificationController {
     }
 
     @Put(':id')
+    @Staff()
     update(@Param('id') id: string, @Body() dto: UpdateNotificationDto) {
         return this.service.update(id, dto);
     }
 
     @Delete(':id')
-    delete(@Param('id') id: string) {
-        return this.service.delete(id);
+    async delete(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+        await this.service.findOneFor(id, user);
+        return this.service.delete(id, user.id);
     }
 }
 

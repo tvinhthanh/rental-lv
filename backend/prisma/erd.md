@@ -28,7 +28,9 @@ erDiagram
     String nationalId "❓"
     String nationality "❓"
     Int loyaltyPoints 
+    String loyaltyTier 
     String membershipTier 
+    DateTime membershipExpiresAt "❓"
     Float totalSpent 
     Boolean isCorporate 
     String companyName "❓"
@@ -546,6 +548,36 @@ erDiagram
     DateTime updatedAt 
     }
   
+
+  "ChatMessage" {
+    String z_id "🗝️"
+    String senderId 
+    String senderName 
+    String senderRole 
+    String receiverId "❓"
+    String content 
+    Boolean isRead 
+    DateTime createdAt 
+    }
+  
+
+  "MembershipOrder" {
+    String z_id "🗝️"
+    String orderNo 
+    String tier 
+    Int months 
+    Float amount 
+    String method 
+    String status 
+    String paymentIntentId "❓"
+    DateTime paidAt "❓"
+    DateTime startsAt "❓"
+    DateTime expiresAt "❓"
+    String createdBy "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
     "Customer" |o--|o "User" : "user"
     "Employee" |o--|o "User" : "user"
     "Employee" }o--|o "Branch" : "branch"
@@ -588,4 +620,5 @@ erDiagram
     "Tenant" }o--|| "SubscriptionPlan" : "subscription"
     "PricingRule" }o--|o "VehicleCategory" : "category"
     "PricingRule" }o--|o "Vehicle" : "vehicle"
+    "MembershipOrder" }o--|| "Customer" : "customer"
 ```

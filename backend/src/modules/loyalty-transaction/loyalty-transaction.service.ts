@@ -68,55 +68,39 @@ export class LoyaltyTransactionService {
         return item;
     }
 
+    /**
+     * Ledger row and balance change in one transaction. Redeeming only succeeds while the balance
+     * still covers it (conditional update), so two concurrent redemptions cannot overdraw.
+     */
     async create(dto: CreateLoyaltyTransactionDto, userId?: string) {
-        // Check customer exists
-        const customer = await this.prisma.customer.findUnique({
-            where: { id: dto.customerId }
-        });
+        const delta = dto.type === 'redeem' ? -dto.points : dto.points;
 
-        if (!customer) {
-            throw new NotFoundException('Customer not found');
-        }
+        const item = await this.prisma.$transaction(async (tx) => {
+            const customer = await tx.customer.findUnique({ where: { id: dto.customerId }, select: { id: true } });
+            if (!customer) throw new NotFoundException('Customer not found');
 
-        // If redeem, check balance
-        if (dto.type === 'redeem') {
-            const currentPoints = customer.loyaltyPoints || 0;
-            if (currentPoints < dto.points) {
-                throw new BadRequestException('Insufficient loyalty points');
-            }
-        }
+            const { count } = await tx.customer.updateMany({
+                where: { id: dto.customerId, ...(delta < 0 && { loyaltyPoints: { gte: dto.points } }) },
+                data: { loyaltyPoints: { increment: delta } }
+            });
+            if (count !== 1) throw new BadRequestException('Insufficient loyalty points');
 
-        const item = await this.prisma.loyaltyTransaction.create({
-            data: {
-                customerId: dto.customerId,
-                programId: dto.programId,
-                bookingId: dto.bookingId,
-                type: dto.type,
-                points: dto.type === 'redeem' ? -dto.points : dto.points,
-                note: dto.note
-            },
-            include: {
-                customer: true,
-                program: true,
-                booking: true
-            }
-        });
-
-        // Update customer points
-        const newPoints = dto.type === 'redeem' 
-            ? (customer.loyaltyPoints || 0) - dto.points
-            : (customer.loyaltyPoints || 0) + dto.points;
-
-        await this.prisma.customer.update({
-            where: { id: dto.customerId },
-            data: { loyaltyPoints: Math.max(0, newPoints) }
+            return tx.loyaltyTransaction.create({
+                data: {
+                    customerId: dto.customerId,
+                    programId: dto.programId,
+                    bookingId: dto.bookingId,
+                    type: dto.type,
+                    points: delta,
+                    note: dto.note
+                },
+                include: { customer: true, program: true, booking: true }
+            });
         });
 
         if (userId) {
             await this.audit.log(userId, 'CREATE', 'LoyaltyTransaction', item.id, { type: dto.type, points: dto.points });
         }
-
         return item;
     }
 }
-

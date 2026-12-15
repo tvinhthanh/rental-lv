@@ -1,11 +1,11 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { AuditLogController } from './audit-log.controller';
 import { AuditLogService } from './audit-log.service';
-import { PrismaService } from '@/prisma/prisma.service';
 
+@Global()
 @Module({
     controllers: [AuditLogController],
-    providers: [AuditLogService, PrismaService],
+    providers: [AuditLogService],
     exports: [AuditLogService]
 })
 export class AuditLogModule { }

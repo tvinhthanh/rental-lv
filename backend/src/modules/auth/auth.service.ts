@@ -1,3 +1,4 @@
+import { jwtSecret } from '@/common/auth/jwt-secret';
 import {
   BadRequestException,
   Injectable,
@@ -55,7 +56,7 @@ export class AuthService {
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
-      secret: process.env.JWT_SECRET || 'change-this-secret',
+      secret: jwtSecret(),
       expiresIn: process.env.JWT_EXPIRES_IN || '1d'
     });
 
@@ -74,35 +75,33 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto, cusDto: CustomerDTO) {
-    // Check email tồn tại
     const exists = await this.userService.findByEmail(dto.email);
     if (exists) throw new BadRequestException('Email already exists');
 
-    // Tạo User
-    const user = await this.userService.create({
-      email: dto.email,
-      password: dto.password,
-      name: dto.name,
-      role: 'USER' //ROLE : USER => GÁN CUSTOMERS
+    const hashed = await bcrypt.hash(dto.password, 10);
+    // User and customer are created together so a failure cannot leave a user without a profile.
+    const { user, customer } = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: { email: dto.email, password: hashed, name: dto.name ?? dto.email.split('@')[0], role: 'USER' }
+      });
+      const customer = await tx.customer.create({
+        data: {
+          userId: user.id,
+          fullName: cusDto.fullName ?? '',
+          email: cusDto.email,
+          phone: cusDto.phone as string,
+          address: cusDto.address,
+          dateOfBirth: cusDto.dateOfBirth,
+          gender: cusDto.gender,
+          driverLicenseNo: cusDto.driverLicenseNo,
+          driverLicenseExpiry: cusDto.driverLicenseExpiry,
+          nationalId: cusDto.nationalId,
+          nationality: cusDto.nationality,
+          avatarUrl: cusDto.avatarUrl
+        }
+      });
+      return { user, customer };
     });
-
-    const customer = await this.prisma.customer.create({
-      data: {
-        userId: user.id,
-        fullName: cusDto.fullName ?? '',
-        email: cusDto.email,
-        phone: cusDto.phone as string,
-        address: cusDto.address,
-        dateOfBirth: cusDto.dateOfBirth,
-        gender: cusDto.gender,
-        driverLicenseNo: cusDto.driverLicenseNo,
-        driverLicenseExpiry: cusDto.driverLicenseExpiry,
-        nationalId: cusDto.nationalId,
-        nationality: cusDto.nationality,
-        avatarUrl: cusDto.avatarUrl
-      }
-    });
-
 
     // Ghi Audit Log
     await this.audit.log(user.id, 'REGISTER', 'Auth', user.id, {
@@ -117,17 +116,17 @@ export class AuthService {
     };
   }
 
+  /** Admin only (guarded in the controller). Uses the password given; the old fixed "123456" is gone. */
   async createEmployee(dto: RegisterDto, empDto: CreateEmployeeDto) {
-    // 1) Check email tồn tại trong User
     const exists = await this.userService.findByEmail(dto.email);
-    if (exists) {
-      throw new BadRequestException("Email already exists");
+    if (exists) throw new BadRequestException("Email already exists");
+    if (!dto.password || dto.password.length < 8) {
+      throw new BadRequestException("Password must be at least 8 characters");
     }
 
-    // 2) Tạo User với role = EMPLOYEE
     const user = await this.userService.create({
       email: dto.email,
-      password: "123456",
+      password: dto.password,
       name: dto.name,
       role: "EMPLOYEE",
     });
@@ -152,7 +151,7 @@ export class AuthService {
 
     return {
       message: "Employee created successfully",
-      user,
+      user: { id: user.id, email: user.email, name: user.name, role: user.role },
       employee,
     };
   }
@@ -177,7 +176,7 @@ export class AuthService {
       const resetToken = await this.jwtService.signAsync(
         { sub: user.id, email: user.email, type: 'password-reset' },
         {
-          secret: process.env.JWT_SECRET || 'change-this-secret',
+          secret: jwtSecret(),
           expiresIn: '1h'
         }
       );
@@ -199,8 +198,8 @@ export class AuthService {
         email: dto.email
       });
 
-      // For now, just log the token (in production, this would be sent via email)
-      console.log(`Password reset token for ${dto.email}: ${resetToken}`);
+      // The token is not logged: anyone with log access could take over the account.
+      void resetToken;
     } else {
       // Log failed attempt (but don't reveal to user)
       await this.audit.log(null, 'FORGOT_PASSWORD_FAILED', 'Auth', undefined, {

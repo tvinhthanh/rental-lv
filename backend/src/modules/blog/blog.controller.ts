@@ -1,3 +1,4 @@
+import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
 import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { BlogService } from './blog.service';
 import { BlogCategoryQueryDto } from './dto/blog-category-query.dto';
@@ -22,16 +23,19 @@ export class BlogController {
         return this.service.getCategory(id);
     }
 
+    @AdminOnly()
     @Post('categories')
     createCategory(@Body() dto: CreateBlogCategoryDto) {
         return this.service.createCategory(dto);
     }
 
+    @AdminOnly()
     @Put('categories/:id')
     updateCategory(@Param('id') id: string, @Body() dto: UpdateBlogCategoryDto) {
         return this.service.updateCategory(id, dto);
     }
 
+    @AdminOnly()
     @Delete('categories/:id')
     deleteCategory(@Param('id') id: string) {
         return this.service.deleteCategory(id);
@@ -48,16 +52,19 @@ export class BlogController {
         return this.service.getPost(id);
     }
 
+    @AdminOnly()
     @Post('posts')
     createPost(@Body() dto: CreateBlogPostDto) {
         return this.service.createPost(dto);
     }
 
+    @AdminOnly()
     @Put('posts/:id')
     updatePost(@Param('id') id: string, @Body() dto: UpdateBlogPostDto) {
         return this.service.updatePost(id, dto);
     }
 
+    @AdminOnly()
     @Delete('posts/:id')
     deletePost(@Param('id') id: string) {
         return this.service.deletePost(id);

@@ -81,6 +81,12 @@ export class ReviewService {
             if (!booking) {
                 throw new BadRequestException('Booking not found');
             }
+            if (booking.status !== 'COMPLETED') {
+                throw new BadRequestException('Only completed bookings can be reviewed');
+            }
+            // The review is about the car that was actually rented.
+            dto.vehicleId = booking.vehicleId;
+            dto.customerId = booking.customerId;
             // Check if review already exists for this booking
             const existingReview = await this.prisma.review.findUnique({
                 where: { bookingId: dto.bookingId }
@@ -168,31 +174,12 @@ export class ReviewService {
         await this.audit.log(actorId ?? null, 'DELETE', 'Review', id);
     }
 
+    /** Average computed in the database instead of loading every review. */
     private async updateVehicleRating(vehicleId: string) {
-        const reviews = await this.prisma.review.findMany({
-            where: { vehicleId },
-            select: { rating: true }
-        });
-
-        if (reviews.length === 0) {
-            await this.prisma.vehicle.update({
-                where: { id: vehicleId },
-                data: {
-                    rating: 0,
-                    reviewCount: 0
-                }
-            });
-            return;
-        }
-
-        const avgRating = reviews.reduce((sum: number, r: any) => sum + r.rating, 0) / reviews.length;
-
+        const agg = await this.prisma.review.aggregate({ where: { vehicleId }, _avg: { rating: true }, _count: true });
         await this.prisma.vehicle.update({
             where: { id: vehicleId },
-            data: {
-                rating: Math.round(avgRating * 10) / 10, // Round to 1 decimal
-                reviewCount: reviews.length
-            }
+            data: { rating: Math.round((agg._avg.rating ?? 0) * 10) / 10, reviewCount: agg._count }
         });
     }
 }

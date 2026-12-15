@@ -8,6 +8,7 @@ import { checkVehicleDocumentsComplete } from '@/common/utils/vehicle-document-c
 import { RedisService } from '@/shared/redis/redis.service';
 
 import { NotificationGateway } from '../notification/notification.gateway';
+import { VehicleViewCounterService } from './vehicle-view-counter.service';
 
 @Injectable()
 export class VehicleService {
@@ -15,7 +16,8 @@ export class VehicleService {
         private prisma: PrismaService,
         private audit: AuditLogService,
         private redisService: RedisService,
-        private notificationGateway: NotificationGateway
+        private notificationGateway: NotificationGateway,
+        private viewCounter: VehicleViewCounterService
     ) { }
 
     // ----------------------------------------------------------
@@ -158,15 +160,8 @@ export class VehicleService {
         if (!vehicle)
             throw new NotFoundException('Vehicle not found');
 
-        // Increment view count (async, don't wait for it)
-        if (incrementView) {
-            this.prisma.vehicle.update({
-                where: { id },
-                data: { viewCount: { increment: 1 } },
-            }).catch((err: any) => {
-                console.error('Failed to increment viewCount:', err);
-            }); // Fire and forget - don't block response
-        }
+        // Buffered in Redis, flushed to the DB in batches
+        if (incrementView) this.viewCounter.record(id);
 
         return vehicle;
     }
@@ -178,14 +173,7 @@ export class VehicleService {
             const cached = await this.redisService.get(cacheKey);
             if (cached) {
                 const vehicle = JSON.parse(cached);
-                if (incrementView && vehicle) {
-                    this.prisma.vehicle.update({
-                        where: { id: vehicle.id },
-                        data: { viewCount: { increment: 1 } },
-                    }).catch((err: any) => {
-                        console.error('Failed to increment viewCount:', err);
-                    });
-                }
+                if (incrementView && vehicle) this.viewCounter.record(vehicle.id);
                 return vehicle;
             }
         } catch (err) {
@@ -215,15 +203,8 @@ export class VehicleService {
 
         if (!vehicle) throw new NotFoundException('Vehicle not found');
 
-        // Increment view count (async, don't wait for it)
-        if (incrementView) {
-            this.prisma.vehicle.update({
-                where: { id: vehicle.id },
-                data: { viewCount: { increment: 1 } },
-            }).catch((err: any) => {
-                console.error('Failed to increment viewCount:', err);
-            }); // Fire and forget - don't block response
-        }
+        // Buffered in Redis, flushed to the DB in batches
+        if (incrementView) this.viewCounter.record(vehicle.id);
 
         try {
             await this.redisService.set(cacheKey, JSON.stringify(vehicle), 300); // Cache for 5 mins

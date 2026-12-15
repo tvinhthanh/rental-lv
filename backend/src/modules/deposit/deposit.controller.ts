@@ -1,3 +1,4 @@
+import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
 import { DepositService } from './deposit.service';
 import { CreateDepositDto } from './dto/create-deposit.dto';
@@ -5,6 +6,7 @@ import { CreateDepositDetailDto } from './dto/create-deposit-detail.dto';
 import { RefundDepositDto } from './dto/refund-deposit.dto';
 import { ApplySurchargeDto } from './dto/apply-surcharge.dto';
 
+@Staff()
 @Controller('deposit')
 export class DepositController {
     constructor(private service: DepositService) { }

@@ -1,3 +1,4 @@
+import { loyaltyTierFor } from '../membership/membership.plans';
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
@@ -111,27 +112,23 @@ export class CustomerService {
     }
 
     //  UPDATE LOYALTY POINTS + TIER
+    /** Atomic increment (the read-then-write version lost points under concurrent calls). */
     async updateLoyalty(id: string, points: number, actorId?: string) {
-        const customer = await this.findOne(id);
+        if (!Number.isFinite(points)) throw new BadRequestException('points must be a number');
+        await this.findOne(id);
+        const { loyaltyPoints } = await this.prisma.customer.update({
+            where: { id },
+            data: { loyaltyPoints: { increment: points } },
+            select: { loyaltyPoints: true }
+        });
 
-        const newPoints = customer.loyaltyPoints + points;
-
-        // basic tier logic — can be upgraded later
-        let newTier = 'BASIC';
-        if (newPoints > 50000000) newTier = 'VIP';
-        else if (newPoints > 20000000) newTier = 'GOLD';
-        else if (newPoints > 5000000) newTier = 'SILVER';
-
+        // Points decide the loyalty tier only; the paid plan (membershipTier) is bought separately.
         const updated = await this.prisma.customer.update({
             where: { id },
-            data: {
-                loyaltyPoints: newPoints,
-                membershipTier: newTier
-            }
+            data: { loyaltyTier: loyaltyTierFor(Math.max(loyaltyPoints, 0)), ...(loyaltyPoints < 0 && { loyaltyPoints: 0 }) }
         });
 
         await this.audit.log(actorId ?? null, 'LOYALTY_UPDATE', 'Customer', id, updated);
-
         return updated;
     }
 
@@ -148,29 +145,4 @@ export class CustomerService {
     }
 
     //  UPGRADE MEMBERSHIP
-    async upgradeMembership(id: string, membershipTier: string, actorId?: string) {
-        const customer = await this.findOne(id);
-
-        // Validate membership tier
-        const validTiers = ['BASIC', 'PREMIUM', 'VIP'];
-        if (!validTiers.includes(membershipTier.toUpperCase())) {
-            throw new BadRequestException(`Invalid membership tier. Must be one of: ${validTiers.join(', ')}`);
-        }
-
-        const before = { membershipTier: customer.membershipTier };
-
-        const updated = await this.prisma.customer.update({
-            where: { id },
-            data: {
-                membershipTier: membershipTier.toUpperCase()
-            }
-        });
-
-        await this.audit.log(actorId ?? null, 'MEMBERSHIP_UPGRADE', 'Customer', id, {
-            before,
-            after: { membershipTier: updated.membershipTier }
-        });
-
-        return updated;
-    }
 }

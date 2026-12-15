@@ -1,9 +1,10 @@
+import { toQueryString } from "@/lib/query-string";
 import { APIRequest } from "@/lib/api";
 const api = new APIRequest();
 
 export const customerService = {
     getAll(params?: Record<string, any>) {
-        const qs = params ? `?${new URLSearchParams(params as any).toString()}` : "";
+        const qs = toQueryString(params);
         return api.get(`/customers${qs}`);
     },
     get: (id: string) => api.get(`/customers/${id}`),

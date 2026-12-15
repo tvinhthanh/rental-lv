@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useCallback, useEffect } from "react";
+import { useDebounce } from "@/hooks/ui/use-debounce";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { employeeService } from "@/services/employee.service";
 import EmployeeModal from "./EmployeeModal";
@@ -29,6 +30,9 @@ export default function EmployeeList() {
     const [mode, setMode] = useState<"create" | "edit">("create");
     const [selected, setSelected] = useState<any>(null);
     const [search, setSearch] = useState("");
+    // Query theo giá trị đã debounce: trước đây queryKey dùng `search` thô (fetch mỗi phím gõ)
+    // rồi effect debounce lại gọi refetch() thêm 1 lần → luôn ≥2 request.
+    const debouncedSearch = useDebounce(search, 400) as string;
 
     //  INFINITE QUERY FOR PAGINATION
     const {
@@ -39,12 +43,12 @@ export default function EmployeeList() {
         isLoading,
         refetch
     } = useInfiniteQuery({
-        queryKey: ["employees", search],
+        queryKey: ["employees", debouncedSearch],
         queryFn: async ({ pageParam = 1 }) => {
             const res = await employeeService.getAll({
                 page: pageParam,
                 limit: 12,
-                search: search || undefined
+                search: debouncedSearch || undefined
             });
             return res?.data || res;
         },
@@ -92,13 +96,6 @@ export default function EmployeeList() {
         return d.toLocaleDateString();
     };
 
-    // Debounce search
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            refetch();
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [search, refetch]);
 
         //  RENDER
     return (

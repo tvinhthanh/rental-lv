@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { vehicleService } from "@/services/vehicle.service";
 import { branchService } from "@/services/branch.service";
@@ -10,6 +10,7 @@ import { useFormatVND } from "@/hooks/useFormatVND";
 import { toWebP, getImageLoading } from "@/lib/image-utils";
 import Link from "next/link";
 import { getSocket } from "@/lib/socket";
+import { useDebounce } from "@/hooks/ui/use-debounce";
 
 interface VehicleItem {
     id: string;
@@ -42,17 +43,20 @@ function CarsPageContent() {
     const searchParams = useSearchParams();
     const router = useRouter();
     const [vehicles, setVehicles] = useState<VehicleItem[]>([]);
-    const [filtered, setFiltered] = useState<VehicleItem[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
     const [branches, setBranches] = useState<Branch[]>([]);
     const [priceLists, setPriceLists] = useState<PriceList[]>([]);
-    const [brands, setBrands] = useState<string[]>([]);
 
     const [search, setSearch] = useState(searchParams.get("search") || "");
     const [branchId, setBranchId] = useState(searchParams.get("branchId") || "");
     const [brand, setBrand] = useState("");
     const [priceListId, setPriceListId] = useState("");
     const [status, setStatus] = useState(searchParams.get("status") || "");
+
+    // Debounce search so typing does not fire an API request + router.replace per keystroke
+    const debouncedSearch = useDebounce(search.trim(), 350) as string;
 
     const { formatVND } = useFormatVND();
 
@@ -61,75 +65,85 @@ function CarsPageContent() {
         const socket = getSocket();
         if (!socket) return;
 
-        socket.on('vehicle:status-changed', ({ id, status }: { id: string; status: any }) => {
+        const onStatusChanged = ({ id, status }: { id: string; status: any }) => {
             setVehicles(prev => prev.map(v => v.id === id ? { ...v, status } : v));
-            setFiltered(prev => prev.map(v => v.id === id ? { ...v, status } : v));
-        });
-
-        socket.on('vehicle:updated', (updatedVehicle: any) => {
+        };
+        const onUpdated = (updatedVehicle: any) => {
             setVehicles(prev => prev.map(v => v.id === updatedVehicle.id ? { ...v, ...updatedVehicle } : v));
-            setFiltered(prev => prev.map(v => v.id === updatedVehicle.id ? { ...v, ...updatedVehicle } : v));
-        });
-
-        socket.on('vehicle:deleted', ({ id }: { id: string }) => {
+        };
+        const onDeleted = ({ id }: { id: string }) => {
             setVehicles(prev => prev.filter(v => v.id !== id));
-            setFiltered(prev => prev.filter(v => v.id !== id));
-        });
+        };
+
+        socket.on('vehicle:status-changed', onStatusChanged);
+        socket.on('vehicle:updated', onUpdated);
+        socket.on('vehicle:deleted', onDeleted);
 
         return () => {
-            socket.off('vehicle:status-changed');
-            socket.off('vehicle:updated');
-            socket.off('vehicle:deleted');
+            // Only remove our own handlers (shared socket)
+            socket.off('vehicle:status-changed', onStatusChanged);
+            socket.off('vehicle:updated', onUpdated);
+            socket.off('vehicle:deleted', onDeleted);
         };
     }, []);
 
-    // LOAD DATA
+    // LOAD FILTER OPTIONS (once)
     useEffect(() => {
-        (async () => {
-            const params: any = {};
-            if (search) params.search = search;
-            if (branchId) params.branchId = branchId;
-            if (status) params.status = status;
+        let cancelled = false;
+        Promise.all([branchService.getAll(), priceListService.getAll()])
+            .then(([b, p]) => {
+                if (cancelled) return;
+                setBranches(Array.isArray(b?.items) ? b.items : Array.isArray(b) ? b : []);
+                setPriceLists(Array.isArray(p?.items) ? p.items : Array.isArray(p) ? p : []);
+            })
+            .catch((err) => console.error("Load filter options failed:", err));
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
-            const [v, b, p] = await Promise.all([
-                vehicleService.getAll(params),
-                branchService.getAll(),
-                priceListService.getAll()
-            ]);
+    // LOAD VEHICLES
+    useEffect(() => {
+        let cancelled = false;
+        const params: any = {};
+        if (debouncedSearch) params.search = debouncedSearch;
+        if (branchId) params.branchId = branchId;
+        if (status) params.status = status;
 
-            const vehicleItems: VehicleItem[] = Array.isArray(v.items) ? v.items : Array.isArray(v) ? v : [];
-            const branchItems: Branch[] = Array.isArray(b.items) ? b.items : Array.isArray(b) ? b : [];
-            const priceListItems: PriceList[] = Array.isArray(p.items) ? p.items : Array.isArray(p) ? p : [];
-
-            // Backend đã filter document rồi, chỉ filter photos để hiển thị
-            const withPhotos = vehicleItems.filter((x) => {
-                const hasPhotos = Boolean(x.photos?.length);
-                return hasPhotos;
+        setLoading(true);
+        setError(null);
+        vehicleService
+            .getAll(params)
+            .then((v: any) => {
+                if (cancelled) return;
+                const vehicleItems: VehicleItem[] = Array.isArray(v?.items) ? v.items : Array.isArray(v) ? v : [];
+                // Backend đã filter document rồi, chỉ filter photos để hiển thị
+                setVehicles(vehicleItems.filter((x) => Boolean(x.photos?.length)));
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                console.error("Load vehicles failed:", err);
+                setError("Không thể tải danh sách xe. Vui lòng thử lại.");
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
             });
+        return () => {
+            cancelled = true;
+        };
+    }, [debouncedSearch, branchId, status]);
 
-            setVehicles(withPhotos);
-            setFiltered(withPhotos);
+    const brands = useMemo(
+        () => [...new Set(vehicles.map((c) => c.brand?.name).filter((x): x is string => Boolean(x)))],
+        [vehicles]
+    );
 
-            const brandNames = [
-                ...new Set(
-                    withPhotos
-                        .map((c) => c.brand?.name)
-                        .filter((x): x is string => Boolean(x))
-                ),
-            ];
+    // FILTER (derived, no extra render pass)
+    const filtered = useMemo(() => {
+        let list = vehicles;
 
-            setBrands(brandNames);
-            setBranches(branchItems);
-            setPriceLists(priceListItems);
-        })();
-    }, [search, branchId, status]);
-
-    // FILTER
-    useEffect(() => {
-        let list = [...vehicles];
-
-        if (search.trim()) {
-            const s = search.toLowerCase();
+        if (debouncedSearch) {
+            const s = debouncedSearch.toLowerCase();
             list = list.filter(
                 (x) =>
                     x.name.toLowerCase().includes(s) ||
@@ -149,32 +163,30 @@ function CarsPageContent() {
             UNAVAILABLE: 3,
         };
 
-        list = list.sort((a, b) => priority[a.status] - priority[b.status]);
-
-        setFiltered(list);
-    }, [search, branchId, brand, priceListId, status, vehicles]);
+        return [...list].sort((a, b) => priority[a.status] - priority[b.status]);
+    }, [debouncedSearch, branchId, brand, priceListId, status, vehicles]);
 
     // update query string when filters change
     useEffect(() => {
         const params = new URLSearchParams();
-        if (search.trim()) params.set("search", search.trim());
+        if (debouncedSearch) params.set("search", debouncedSearch);
         if (branchId) params.set("branchId", branchId);
         if (status) params.set("status", status);
         const qs = params.toString();
         const url = qs ? `/user/cars?${qs}` : "/user/cars";
         router.replace(url, { scroll: false });
-    }, [search, branchId, status, router]);
+    }, [debouncedSearch, branchId, status, router]);
 
     const getStatusColor = (s: string) => {
         switch (s) {
             case "AVAILABLE":
-                return "bg-green-600";
+                return "bg-green-600 text-white";
             case "MAINTENANCE":
-                return "bg-yellow-500";
+                return "bg-yellow-500 text-black"; // white on yellow was ~1.9:1 contrast
             case "UNAVAILABLE":
-                return "bg-red-600";
+                return "bg-red-600 text-white";
             default:
-                return "bg-gray-500";
+                return "bg-gray-500 text-white";
         }
     };
 
@@ -251,6 +263,15 @@ function CarsPageContent() {
             </div>
 
             {/* RESULT LIST */}
+            {error && (
+                <div className="mb-6 p-4 rounded-lg border border-red-800 bg-red-950/40 text-red-300 text-sm">{error}</div>
+            )}
+            {loading && filtered.length === 0 && !error && (
+                <div className="py-16 text-center text-slate-400">Đang tải danh sách xe...</div>
+            )}
+            {!loading && !error && filtered.length === 0 && (
+                <div className="py-16 text-center text-slate-400">Không tìm thấy xe phù hợp với bộ lọc.</div>
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
                 {filtered.map((car) => {
                     // Ưu tiên priceList, nếu không có thì dùng overridePrice
@@ -266,7 +287,7 @@ function CarsPageContent() {
                             className="relative bg-slate-900 border border-slate-800 rounded-xl shadow-lg hover:shadow-xl transition"
                         >
                             <span
-                                className={`absolute top-3 left-3 px-3 py-1 text-xs font-semibold text-white rounded-full ${getStatusColor(
+                                className={`absolute top-3 left-3 px-3 py-1 text-xs font-semibold rounded-full ${getStatusColor(
                                     car.status
                                 )}`}
                             >

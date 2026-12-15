@@ -1,7 +1,5 @@
 import Hero from "@/components/layouts/hero";
 import QuickBooking from "@/components/home/quick-booking";
-import PricingSection from "@/components/home/pricing-section";
-import ReviewSection from "@/components/home/review-section";
 import dynamic from "next/dynamic";
 
 const LazyCarSlider = dynamic(async () => await import("@/components/home/car-slider"), {
@@ -41,10 +39,8 @@ export default function HomeUserPage() {
             <QuickBooking/>
             <LazyCarSlider />
             <LazyPricing />
-            {/* <PricingSection/> */}
             <LazyReview />
             <LazyBranchMap />
-            <ReviewSection/>
             <LazyBlogSection />
         </div>
     );

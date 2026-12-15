@@ -3,16 +3,17 @@
 import {
     createContext,
     useContext,
-    useCallback
+    useCallback,
+    useMemo
 } from "react";
 import { authService } from "@/services/auth.service";
 import { userService } from "@/services/user.service";
+import { AUTH_PROFILE_QUERY_KEY, fetchAuthProfile } from "@/hooks/useCurrentUser";
 import {
     useQuery,
     useMutation,
     useQueryClient
 } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 
 type AuthUser = {
     id: string;
@@ -26,7 +27,7 @@ interface AuthContextProps {
     loading: boolean;
     isAuthenticated: boolean;
     logout: () => void;
-    refreshProfile: () => void;
+    refreshProfile: () => Promise<unknown>;
 }
 
 const AuthContext = createContext<AuthContextProps | null>(null);
@@ -40,18 +41,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         isFetching
     } = useQuery({
-        queryKey: ["auth", "profile"],
-        queryFn: async () => {
-            const token = authService.getToken();
-            if (!token) return null;
-
-            try {
-                return await userService.me();
-            } catch (e) {
-                authService.logout();
-                return null;
-            }
-        },
+        queryKey: AUTH_PROFILE_QUERY_KEY,
+        queryFn: fetchAuthProfile,
         enabled: typeof window !== "undefined",
         retry: false,
         staleTime: 5 * 60 * 1000
@@ -69,17 +60,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         queryClient.clear();
     }, [queryClient]);
 
-    const refreshProfile = useCallback(() => {
-        loadProfile();
-    }, [loadProfile]);
+    const refreshProfile = useCallback(() => loadProfile(), [loadProfile]);
 
-    const value: AuthContextProps = {
+    const loading = isLoading || isFetching;
+    // Stable context value: consumers (Header, SocketProvider, chat widget, every page using
+    // useAuth) only re-render when auth data actually changes.
+    const value = useMemo<AuthContextProps>(() => ({
         user: user ?? null,
-        loading: isLoading || isFetching,
+        loading,
         isAuthenticated: !!user,
         logout,
         refreshProfile
-    };
+    }), [user, loading, logout, refreshProfile]);
 
     return (
         <AuthContext.Provider value={value}>
@@ -99,13 +91,13 @@ export function useAuth() {
 // ⚡ Login tự động refreshProfile và redirect
 export function useLogin() {
     const { refreshProfile } = useAuth();
-    const router = useRouter();
 
     return useMutation({
         mutationFn: authService.login,
         onSuccess: async () => {
+            // Chờ /auth/me xong để layout admin/employee thấy user mới ngay khi LoginForm điều hướng
             await refreshProfile();
-            router.push("/dashboard");
+            // Điều hướng theo role do LoginForm xử lý (trước đây push "/dashboard" — route không tồn tại — rồi mới push lần 2)
         }
     });
 }

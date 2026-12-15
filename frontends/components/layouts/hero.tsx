@@ -21,7 +21,7 @@ export default function Hero() {
     }, [heroImages.length]);
 
     return (
-        <section className="relative overflow-hidden bg-[#0b1424]">
+        <section className="theme-dark-island relative overflow-hidden bg-[#0b1424]">
             {/* Fullwidth image section */}
             <div className="relative w-full h-[500px] md:h-[600px] lg:h-[700px]">
                 {heroImages.map((src, idx) => (

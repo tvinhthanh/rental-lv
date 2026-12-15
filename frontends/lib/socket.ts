@@ -1,5 +1,6 @@
 // Conditional import để tránh SSR issues với Turbopack
 let socket: any = null;
+let socketToken: string | null = null;
 let ioClient: any = null;
 
 // Lazy load socket.io-client
@@ -52,16 +53,19 @@ export function getSocket(): any {
         return null;
     }
 
-    // Check if already connected
-    if (socket?.connected) {
-        return socket;
-    }
-
     const apiEndpoint = process.env.NEXT_PUBLIC_API_ENDPOINT || 'http://localhost:3001';
     const token = localStorage.getItem('accessToken');
 
     if (!token) {
         return null;
+    }
+
+    // Reuse the existing socket while it is connected OR still connecting/reconnecting
+    // (socket.active) for the same token. Previously only `connected` was checked, so every
+    // component that called getSocket() during mount (before the handshake finished) tore down
+    // the socket and called removeAllListeners(), wiping listeners registered by other components.
+    if (socket && (socket.connected || socket.active) && socketToken === token) {
+        return socket;
     }
 
     // Get io client
@@ -95,6 +99,7 @@ export function getSocket(): any {
         const namespace = '/notifications';
         const socketUrl = `${baseUrl}${namespace}`;
         
+        socketToken = token;
         socket = io(socketUrl, {
             auth: {
                 token,
@@ -150,6 +155,7 @@ export function disconnectSocket() {
     if (socket) {
         socket.disconnect();
         socket = null;
+        socketToken = null;
     }
 }
 

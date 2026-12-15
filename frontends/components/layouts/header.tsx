@@ -14,11 +14,9 @@ import NotificationCenter from "@/components/notifications/NotificationCenter";
 
 export default function Header() {
     const pathname = usePathname();
-
-    // Hide header on admin and employee routes
-    if (pathname?.startsWith("/admin") || pathname?.startsWith("/employee")) {
-        return null;
-    }
+    // Hide header on admin and employee routes (checked after all hooks run, so the
+    // hook order stays stable when client-side navigating between /user and /admin|/employee)
+    const hidden = pathname?.startsWith("/admin") || pathname?.startsWith("/employee");
 
     const router = useRouter();
     const { user, isAuthenticated, logout } = useAuth();
@@ -75,8 +73,12 @@ export default function Header() {
             router.push("/admin/profile");
         }
     };
+    if (hidden) {
+        return null;
+    }
+
     return (
-        <header className="relative z-50 w-full px-6 py-4">
+        <header className="relative z-50 w-full px-4 sm:px-6 py-4">
             {/* BG Blur */}
             <div className="absolute" />
 
@@ -234,6 +236,8 @@ export default function Header() {
                         </button>
                     </div>
                 ) : (
+                    <div className="flex items-center gap-3">
+                    <ThemeSwitch />
                     <Link
                         href="/auth"
                         className="
@@ -245,6 +249,7 @@ export default function Header() {
                     >
                         Đăng nhập
                     </Link>
+                    </div>
                 )}
             </div>
 

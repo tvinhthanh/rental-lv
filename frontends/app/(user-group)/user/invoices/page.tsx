@@ -154,11 +154,12 @@ export default function UserInvoicesPage() {
                         {invoices.map((invoice) => (
                             <div
                                 key={invoice.id}
-                                className="bg-slate-900 border border-slate-700 rounded-xl p-6 hover:border-blue-400/50 transition-all"
+                                className="bg-slate-900 border border-slate-700 rounded-xl p-4 sm:p-6 hover:border-blue-400/50 transition-all"
                             >
-                                <div className="flex items-start justify-between mb-4">
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-3 mb-2">
+                                {/* Stack on phones: the amount column used to overflow at 375px */}
+                                <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
+                                    <div className="flex-1 min-w-0">
+                                        <div className="flex flex-wrap items-center gap-2 sm:gap-3 mb-2">
                                             <FileText className="w-5 h-5 text-blue-400" />
                                             <h3 className="text-lg font-semibold text-white">
                                                 Hóa đơn #{invoice.invoiceNo || invoice.id?.slice(0, 8)}
@@ -187,8 +188,8 @@ export default function UserInvoicesPage() {
                                             </p>
                                         )}
                                     </div>
-                                    <div className="text-right ml-4">
-                                        <p className="text-2xl font-bold text-emerald-400 mb-2">
+                                    <div className="sm:text-right sm:ml-4 shrink-0">
+                                        <p className="text-xl sm:text-2xl font-bold text-emerald-400 mb-2">
                                             {invoice.totalAmount?.toLocaleString("vi-VN")} đ
                                         </p>
                                         <button

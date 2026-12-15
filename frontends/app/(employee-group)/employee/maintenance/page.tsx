@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { useDebounce } from "@/hooks/ui/use-debounce";
 import { useState, useEffect, useCallback } from "react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useEmployee } from "@/hooks/useEmployee";
@@ -12,6 +13,9 @@ export default function MaintenancePage() {
     const { data: user, isLoading: userLoading } = useCurrentUser();
     const { employee, loading: employeeLoading } = useEmployee();
     const [search, setSearch] = useState("");
+    // Query theo giá trị đã debounce: trước đây queryKey dùng `search` thô (fetch mỗi phím gõ)
+    // rồi effect debounce lại gọi refetch() thêm 1 lần → luôn ≥2 request.
+    const debouncedSearch = useDebounce(search, 400) as string;
     const [selectedMaintenance, setSelectedMaintenance] = useState<any>(null);
 
     const {
@@ -23,20 +27,20 @@ export default function MaintenancePage() {
         isError,
         refetch
     } = useInfiniteQuery({
-        queryKey: ["employee-maintenance", employee?.branchId, search],
+        queryKey: ["employee-maintenance", employee?.branchId, debouncedSearch],
         queryFn: async ({ pageParam = 1 }) => {
             if (!employee?.branchId) return { items: [], total: 0, page: 1, limit: 20, totalPages: 0 };
             
             const res = await maintenanceService.getByBranch(employee.branchId);
             const list = res?.items || res?.data?.items || (Array.isArray(res) ? res : []);
             
-            // Filter by search and status
+            // Filter by debouncedSearch and status
             let filtered = list;
-            if (search) {
+            if (debouncedSearch) {
                 filtered = filtered.filter((m: any) => 
-                    m.vehicle?.name?.toLowerCase().includes(search.toLowerCase()) ||
-                    m.vehicle?.licensePlate?.toLowerCase().includes(search.toLowerCase()) ||
-                    m.description?.toLowerCase().includes(search.toLowerCase())
+                    m.vehicle?.name?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+                    m.vehicle?.licensePlate?.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+                    m.description?.toLowerCase().includes(debouncedSearch.toLowerCase())
                 );
             }
             
@@ -74,13 +78,6 @@ export default function MaintenancePage() {
     const maintenances = data?.pages.flatMap((page: any) => page?.items || []) || [];
     const total = data?.pages[0]?.total || 0;
 
-    // Debounce search
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            refetch();
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [search, refetch]);
 
     // Load more handler
     const handleLoadMore = useCallback(() => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useDebounce } from "@/hooks/ui/use-debounce";
 import { vehicleCategoryService } from "@/services/vehicle-category.service";
 import { useState, useCallback, useEffect } from "react";
 import CategoryModal from "./_component/category-modal";
@@ -9,6 +10,9 @@ import CategoryCard from "./_component/CategoryCard";
 export default function VehicleCategoryPage() {
     const queryClient = useQueryClient();
     const [search, setSearch] = useState("");
+    // Query theo giá trị đã debounce: trước đây queryKey dùng `search` thô (fetch mỗi phím gõ)
+    // rồi effect debounce lại gọi refetch() thêm 1 lần → luôn ≥2 request.
+    const debouncedSearch = useDebounce(search, 400) as string;
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState<any>(null);
 
@@ -21,12 +25,12 @@ export default function VehicleCategoryPage() {
         isError,
         refetch
     } = useInfiniteQuery({
-        queryKey: ["vehicle-categories", search],
+        queryKey: ["vehicle-categories", debouncedSearch],
         queryFn: async ({ pageParam = 1 }) => {
             const res = await vehicleCategoryService.list({
                 page: pageParam,
                 limit: 12,
-                search: search || undefined
+                search: debouncedSearch || undefined
             });
             return res?.data || res;
         },
@@ -41,13 +45,6 @@ export default function VehicleCategoryPage() {
     // Flatten all pages into single array
     const categories = data?.pages.flatMap((page: any) => page?.items || []) || [];
 
-    // Debounce search
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            refetch();
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [search, refetch]);
 
     // Load more handler
     const handleLoadMore = useCallback(() => {

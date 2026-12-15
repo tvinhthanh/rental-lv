@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useDebounce } from "@/hooks/ui/use-debounce";
 import { useState, useCallback, useEffect } from "react";
 import { bookingService } from "@/services/booking.service";
 import BookingCard from "./_components/booking-card";
@@ -10,6 +11,9 @@ import ExportButtons from "@/components/common/ExportButtons";
 export default function AdminBookingsPage() {
     const queryClient = useQueryClient();
     const [search, setSearch] = useState("");
+    // Query theo giá trị đã debounce: trước đây queryKey dùng `search` thô (fetch mỗi phím gõ)
+    // rồi effect debounce lại gọi refetch() thêm 1 lần → luôn ≥2 request.
+    const debouncedSearch = useDebounce(search, 400) as string;
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState<any>(null);
 
@@ -22,12 +26,12 @@ export default function AdminBookingsPage() {
         isError,
         refetch
     } = useInfiniteQuery({
-        queryKey: ["admin-bookings", search],
+        queryKey: ["admin-bookings", debouncedSearch],
         queryFn: async ({ pageParam = 1 }) => {
             const res = await bookingService.list({
                 page: pageParam,
                 limit: 20,
-                search: search || undefined
+                search: debouncedSearch || undefined
             });
             return res?.data || res;
         },
@@ -43,13 +47,6 @@ export default function AdminBookingsPage() {
     const bookings = data?.pages.flatMap((page: any) => page?.items || []) || [];
     const total = data?.pages[0]?.total || 0;
     
-    // Debounce search
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            refetch();
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [search, refetch]);
 
     // Load more handler
     const handleLoadMore = useCallback(() => {

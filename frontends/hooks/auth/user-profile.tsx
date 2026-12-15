@@ -20,8 +20,10 @@ export function useProfile() {
     const endpoint =
         user?.role === "CUSTOMER" && refId
             ? `/customers/${refId}`
-            : user?.role === "USER"
-                ? `/customers/user/${user.id}` // Fetch customer by userId
+            : user?.role === "USER" || user?.role === "CUSTOMER"
+                // USER, hoặc CUSTOMER mà /auth/me không trả customerId → tìm customer theo userId
+                // (trước đây CUSTOMER không có customerId bị coi là chưa có hồ sơ → trang profile hiện form "Tạo hồ sơ")
+                ? `/customers/user/${user.id}`
                 : user?.role === "EMPLOYEE" && refId
                 ? `/employees/${refId}`
                 : null;

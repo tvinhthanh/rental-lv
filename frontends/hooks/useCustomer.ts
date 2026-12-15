@@ -29,8 +29,8 @@ export function useCustomer() {
                     res = await customerService.get(user.customerId);
                 }
 
-                // --- CASE 2: USER ROLE = USER ---
-                else if (user.role === "USER") {
+                // --- CASE 2: USER ROLE = USER (hoặc CUSTOMER chưa có customerId trong token/profile) ---
+                else if (user.role === "USER" || user.role === "CUSTOMER") {
                     res = await customerService.getByUserId(user.id);
                 }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { getSocket, disconnectSocket } from '@/lib/socket';
 import { useAuth } from '@/hooks/auth/use-auth';
 import { toast } from 'sonner';
@@ -112,8 +112,10 @@ export function SocketProvider({ children }: { children: React.ReactNode }) {
         }
     }, [isAuthenticated, user]);
 
+    const value = useMemo(() => ({ socket, isConnected }), [socket, isConnected]);
+
     return (
-        <SocketContext.Provider value={{ socket, isConnected }}>
+        <SocketContext.Provider value={value}>
             {children}
         </SocketContext.Provider>
     );

@@ -1,13 +1,17 @@
+const CUSTOMER_MENU = [
+    { label: "Trang chủ", href: "/user" },
+    { label: "Cars", href: "/user/cars" },
+    { label: "Đặt xe", href: "/user/bookings" },
+    { label: "Blog", href: "/user/blog" },
+    { label: "Membership", href: "/user/membership" },
+    { label: "Hóa đơn", href: "/user/invoices" },
+    { label: "Thông tin", href: "/user/profile" },
+] as const;
+
 export const ROLE_MENU_HEADER = {
-    USER: [
-        { label: "Trang chủ", href: "/user" },
-        { label: "Cars", href: "/user/cars" },
-        { label: "Đặt xe", href: "/user/bookings" },
-        { label: "Blog", href: "/user/blog" },
-        { label: "Membership", href: "/user/membership" },
-        { label: "Hóa đơn", href: "/user/invoices" },
-        { label: "Thông tin", href: "/user/profile" },
-    ],
+    // CUSTOMER accounts previously had no entry, so their header showed no navigation at all
+    CUSTOMER: CUSTOMER_MENU,
+    USER: CUSTOMER_MENU,
 
     EMPLOYEE: [
         { label: "Tổng quan", href: "/employee/dashboard" },

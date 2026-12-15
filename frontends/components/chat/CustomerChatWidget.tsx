@@ -19,13 +19,10 @@ export default function CustomerChatWidget() {
     // Kiểm tra cuộn trang để hiện nút Push to Top
     useEffect(() => {
         const handleScroll = () => {
-            if (window.scrollY > 300) {
-                setShowScrollTop(true);
-            } else {
-                setShowScrollTop(false);
-            }
+            // setState with the same boolean bails out, so this only re-renders when crossing 300px
+            setShowScrollTop(window.scrollY > 300);
         };
-        window.addEventListener('scroll', handleScroll);
+        window.addEventListener('scroll', handleScroll, { passive: true });
         return () => window.removeEventListener('scroll', handleScroll);
     }, []);
 
@@ -68,7 +65,7 @@ export default function CustomerChatWidget() {
         socketRef.current = socket;
 
         // Lắng nghe sự kiện nhận tin nhắn mới
-        socket.on('receive_message', (message: any) => {
+        const handleReceive = (message: any) => {
             if (
                 message.senderId === user.id ||
                 message.receiverId === user.id ||
@@ -80,12 +77,12 @@ export default function CustomerChatWidget() {
                 });
                 setTimeout(scrollToBottom, 50);
             }
-        });
+        };
+        socket.on('receive_message', handleReceive);
 
         return () => {
-            if (socket) {
-                socket.off('receive_message');
-            }
+            // Remove only this handler; the socket is shared with other components
+            socket.off('receive_message', handleReceive);
         };
     }, [isAuthenticated, user]);
 

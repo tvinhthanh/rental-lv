@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useDebounce } from "@/hooks/ui/use-debounce";
 import { useInfiniteQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { customerService } from "@/services/customer.service";
 import { toast } from "sonner";
@@ -8,6 +9,9 @@ import CustomerModal from "./_components/customer-modal";
 
 export default function CustomersPage() {
     const [search, setSearch] = useState("");
+    // Query theo giá trị đã debounce: trước đây queryKey dùng `search` thô (fetch mỗi phím gõ)
+    // rồi effect debounce lại gọi refetch() thêm 1 lần → luôn ≥2 request.
+    const debouncedSearch = useDebounce(search, 400) as string;
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState<any>(null);
     const queryClient = useQueryClient();
@@ -21,12 +25,12 @@ export default function CustomersPage() {
         isError,
         refetch
     } = useInfiniteQuery({
-        queryKey: ["admin-customers", search],
+        queryKey: ["admin-customers", debouncedSearch],
         queryFn: async ({ pageParam = 1 }) => {
             const res = await customerService.getAll({
                 page: pageParam,
                 limit: 20,
-                search: search || undefined
+                search: debouncedSearch || undefined
             });
             return res?.data || res;
         },
@@ -42,13 +46,6 @@ export default function CustomersPage() {
     const customers = data?.pages.flatMap((page: any) => page?.items || []) || [];
     const total = data?.pages[0]?.total || 0;
 
-    // Debounce search
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            refetch();
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [search, refetch]);
 
     // Load more handler
     const handleLoadMore = () => {

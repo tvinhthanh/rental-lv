@@ -29,5 +29,6 @@ export const ROLE_MENU_SIDEBAR = {
         { label: "Đơn đặt xe", href: "/employee/bookings" },
         { label: "Thanh toán", href: "/employee/checkout" },
         { label: "Khách hàng", href: "/employee/customers" },
+        { label: "Gói thành viên", href: "/employee/memberships" },
     ],
 };

@@ -8,14 +8,13 @@ import { usePathname } from "next/navigation";
 
 export default function Footer() {
     const pathname = usePathname();
+    const [email, setEmail] = useState("");
+    const { settings } = useSettings();
 
-    // Hide footer on admin and employee routes
+    // Hide footer on admin and employee routes (after hooks: keeps hook order stable across navigations)
     if (pathname?.startsWith("/admin") || pathname?.startsWith("/employee")) {
         return null;
     }
-
-    const [email, setEmail] = useState("");
-    const { settings } = useSettings();
     
     const socialUrls = {
         facebook: settings?.facebookUrl || "",

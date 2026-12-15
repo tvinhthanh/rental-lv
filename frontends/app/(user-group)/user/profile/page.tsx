@@ -141,7 +141,6 @@ export default function ProfilePage() {
             
             // Invalidate queries để refresh data
             queryClient.invalidateQueries({ queryKey: ["profile"] });
-            queryClient.invalidateQueries({ queryKey: ["current-user"] });
             queryClient.invalidateQueries({ queryKey: ["auth", "profile"] }); // Refresh header user data
             
             toast.success("Tạo hồ sơ khách hàng thành công!");
@@ -182,7 +181,6 @@ export default function ProfilePage() {
             
             // Invalidate queries để refresh data
             queryClient.invalidateQueries({ queryKey: ["profile"] });
-            queryClient.invalidateQueries({ queryKey: ["current-user"] });
             queryClient.invalidateQueries({ queryKey: ["auth", "profile"] }); // Refresh header user data
             
             toast.success("Cập nhật hồ sơ thành công");

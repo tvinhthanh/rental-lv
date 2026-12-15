@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, ReactNode } from "react";
 import { settingsService } from "@/services/settings.service";
 
 interface PublicSettings {
@@ -169,8 +169,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         }
     }, [fetchSettings]);
 
+    const value = useMemo(() => ({ settings, loading, refresh }), [settings, loading, refresh]);
+
     return (
-        <SettingsContext.Provider value={{ settings, loading, refresh }}>
+        <SettingsContext.Provider value={value}>
             {children}
         </SettingsContext.Provider>
     );

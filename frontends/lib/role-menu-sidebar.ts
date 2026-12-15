@@ -37,6 +37,7 @@ export const ROLE_MENU_SIDEBAR: Record<string, (MenuItem | string)[]> = {
                 { label: "Thanh toán", href: "/admin/payments" },
                 { label: "Tiền cọc", href: "/admin/deposits" },
                 { label: "Phụ phí", href: "/admin/surcharges" },
+                { label: "Gói thành viên", href: "/admin/memberships" },
             ]
         },
         
@@ -97,5 +98,6 @@ export const ROLE_MENU_SIDEBAR: Record<string, (MenuItem | string)[]> = {
         { label: "Hóa đơn", href: "/employee/invoices" },
         { label: "Phụ phí", href: "/employee/surcharges" },
         { label: "Thanh toán", href: "/employee/payments" },
+        { label: "Gói thành viên", href: "/employee/memberships" },
     ],
 };

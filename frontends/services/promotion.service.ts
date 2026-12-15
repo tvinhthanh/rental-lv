@@ -1,9 +1,10 @@
+import { toQueryString } from "@/lib/query-string";
 import { APIRequest } from "@/lib/api";
 const api = new APIRequest();
 
 export const promotionService = {
     list: (params?: Record<string, any>) => {
-        const qs = params ? `?${new URLSearchParams(params as any).toString()}` : "";
+        const qs = toQueryString(params);
         return api.get(`/promotions${qs}`);
     },
     get: (id: string) => api.get(`/promotions/${id}`),

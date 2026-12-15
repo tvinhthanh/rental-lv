@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useDebounce } from "@/hooks/ui/use-debounce";
 import { useState, useCallback, useEffect } from "react";
 import { vehicleService } from "@/services/vehicle.service";
 import VehicleModal from "./_components/vehicle-modal";
@@ -9,6 +10,9 @@ import VehicleCard from "./_components/VehicleCard";
 export default function VehiclePage() {
     const queryClient = useQueryClient();
     const [search, setSearch] = useState("");
+    // Query theo giá trị đã debounce: trước đây queryKey dùng `search` thô (fetch mỗi phím gõ)
+    // rồi effect debounce lại gọi refetch() thêm 1 lần → luôn ≥2 request.
+    const debouncedSearch = useDebounce(search, 400) as string;
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState<any>(null);
 
@@ -21,12 +25,12 @@ export default function VehiclePage() {
         isError,
         refetch
     } = useInfiniteQuery({
-        queryKey: ["vehicles", search],
+        queryKey: ["vehicles", debouncedSearch],
         queryFn: async ({ pageParam = 1 }) => {
             const params = {
                 page: pageParam,
                 limit: 12,
-                ...(search && { search }),
+                ...(debouncedSearch && { search: debouncedSearch }),
                 skipDocumentCheck: 'true' // Admin cần thấy tất cả xe
             };
             const res = await vehicleService.getAll(params);
@@ -44,13 +48,6 @@ export default function VehiclePage() {
     // Flatten all pages into single array
     const vehicles = data?.pages.flatMap((page: any) => page?.items || []) || [];
 
-    // Debounce search
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            refetch();
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [search, refetch]);
 
     // Load more handler
     const handleLoadMore = useCallback(() => {

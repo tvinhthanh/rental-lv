@@ -1,6 +1,7 @@
 "use client";
 
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { useDebounce } from "@/hooks/ui/use-debounce";
 import { brandService } from "@/services/brand.service";
 import { useState, useCallback, useEffect } from "react";
 import BrandModal from "./_components/brand-modal";
@@ -9,6 +10,9 @@ import BrandCard from "./_components/BrandCard";
 export default function BrandPage() {
     const queryClient = useQueryClient();
     const [search, setSearch] = useState("");
+    // Query theo giá trị đã debounce: trước đây queryKey dùng `search` thô (fetch mỗi phím gõ)
+    // rồi effect debounce lại gọi refetch() thêm 1 lần → luôn ≥2 request.
+    const debouncedSearch = useDebounce(search, 400) as string;
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState<any>(null);
 
@@ -21,12 +25,12 @@ export default function BrandPage() {
         isError,
         refetch
     } = useInfiniteQuery({
-        queryKey: ["brands", search],
+        queryKey: ["brands", debouncedSearch],
         queryFn: async ({ pageParam = 1 }) => {
             const res = await brandService.getAll({
                 page: pageParam,
                 limit: 12,
-                search: search || undefined
+                search: debouncedSearch || undefined
             });
             return res?.data || res;
         },
@@ -41,13 +45,6 @@ export default function BrandPage() {
     // Flatten all pages into single array
     const brands = data?.pages.flatMap((page: any) => page?.items || []) || [];
 
-    // Debounce search
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            refetch();
-        }, 500);
-        return () => clearTimeout(timer);
-    }, [search, refetch]);
 
     // Load more handler
     const handleLoadMore = useCallback(() => {

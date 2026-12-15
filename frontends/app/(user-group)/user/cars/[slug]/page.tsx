@@ -19,6 +19,8 @@ import BookingWizard from "@/components/booking/BookingWizard";
 export default function CarDetailPage() {
     const { slug } = useParams();
     const [vehicle, setVehicle] = useState<any>(null);
+    const [vehicleMissing, setVehicleMissing] = useState(false);
+    const [vehicleError, setVehicleError] = useState<string | null>(null);
     const [showCreateModal, setShowCreateModal] = useState(false);
     const [showBookingWizard, setShowBookingWizard] = useState(false);
     const [reviews, setReviews] = useState<any[]>([]);
@@ -43,7 +45,7 @@ export default function CarDetailPage() {
         onSuccess: () => {
             toast.success("Tạo hồ sơ khách hàng thành công!");
             queryClient.invalidateQueries({ queryKey: ["profile"] });
-            queryClient.invalidateQueries({ queryKey: ["current-user"] });
+            queryClient.invalidateQueries({ queryKey: ["auth", "profile"] });
             setShowCreateModal(false);
             // Reload page để refresh customer
             window.location.reload();
@@ -57,8 +59,14 @@ export default function CarDetailPage() {
     useEffect(() => {
         if (!slug) return;
 
+        let cancelled = false;
+        setVehicleMissing(false);
+        setVehicleError(null);
+
         vehicleService.getBySlug(slug as string).then((res) => {
-            if (!res) return notFound();
+            if (cancelled) return;
+            // notFound() không có tác dụng trong callback async → đánh dấu state rồi gọi trong render
+            if (!res) return setVehicleMissing(true);
 
             // 🟦 Normalize mọi dạng response
             let data = res;
@@ -71,7 +79,7 @@ export default function CarDetailPage() {
                 data = res.data;
             }
 
-            if (!data) return notFound();
+            if (!data) return setVehicleMissing(true);
 
             setVehicle(data);
             
@@ -108,8 +116,29 @@ export default function CarDetailPage() {
                     })
                     .finally(() => setReviewLoading(false));
             }
+        }).catch((err: any) => {
+            if (cancelled) return;
+            const status = err?.response?.status ?? err?.status ?? err?.statusCode;
+            if (status === 404 || /not found|404/i.test(String(err?.message ?? ""))) {
+                setVehicleMissing(true);
+            } else {
+                console.error("Load vehicle failed:", err);
+                setVehicleError("Không thể tải thông tin xe. Vui lòng thử lại.");
+            }
         });
+
+        return () => {
+            cancelled = true;
+        };
     }, [slug]);
+
+    if (vehicleMissing) {
+        notFound();
+    }
+
+    if (vehicleError) {
+        return <div className="p-10 text-center text-red-400">{vehicleError}</div>;
+    }
 
     if (!vehicle) {
         return (
@@ -137,7 +166,7 @@ export default function CarDetailPage() {
     return (
         <>
             {/* MAIN VEHICLE SECTION */}
-            <div className="max-w-6xl mx-auto p-6 text-gray-800 dark:text-gray-200">
+            <div className="max-w-6xl mx-auto p-6 text-gray-200">
                 <div className="grid md:grid-cols-2 gap-10">
                     {/* IMAGE SECTION */}
                     <div>
@@ -512,11 +541,11 @@ function CreateCustomerModal({ user, onClose, onSubmit, isLoading }: any) {
 
     return (
         <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-700 p-6 w-full max-w-[520px] rounded-2xl shadow-xl text-gray-900 dark:text-gray-100 max-h-[90vh] overflow-y-auto">
-                <h2 className="text-xl font-semibold mb-4 text-gray-900 dark:text-gray-100">
+            <div className="bg-zinc-900 border border-zinc-700 p-6 w-full max-w-[520px] rounded-2xl shadow-xl text-gray-100 max-h-[90vh] overflow-y-auto">
+                <h2 className="text-xl font-semibold mb-4 text-gray-100">
                     Tạo hồ sơ khách hàng
                 </h2>
-                <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+                <p className="text-sm text-gray-400 mb-6">
                     Vui lòng điền thông tin để có thể thuê xe
                 </p>
 
@@ -573,7 +602,7 @@ function CreateCustomerModal({ user, onClose, onSubmit, isLoading }: any) {
                     <button
                         type="button"
                         onClick={onClose}
-                        className="px-4 py-2 border border-gray-300 dark:border-zinc-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-100 dark:hover:bg-zinc-800"
+                        className="px-4 py-2 border border-zinc-600 text-gray-300 rounded-lg hover:bg-zinc-800"
                     >
                         Hủy
                     </button>
@@ -594,12 +623,12 @@ function CreateCustomerModal({ user, onClose, onSubmit, isLoading }: any) {
 function Input({ label, value, onChange, type = "text" }: any) {
     return (
         <div>
-            <label className="text-xs text-gray-600 dark:text-gray-400 mb-1 block">
+            <label className="text-xs text-gray-400 mb-1 block">
                 {label}
             </label>
             <input
                 type={type}
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-zinc-600 bg-white dark:bg-zinc-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-3 py-2 rounded-lg border border-zinc-600 bg-zinc-800 text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
             />

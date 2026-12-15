@@ -6,11 +6,18 @@ import { Elements, PaymentElement, useStripe, useElements } from "@stripe/react-
 import { paymentGatewayService } from "@/services/payment-gateway.service";
 import { toast } from "sonner";
 import { CreditCard, Loader2 } from "lucide-react";
+import { useTheme } from "next-themes";
 
-const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "");
+const publishableKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || "";
+// Only load Stripe.js when a key is configured (loadStripe("") throws later and looks like a payment error).
+const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
 
 interface StripePaymentButtonProps {
-  invoiceId: string;
+  /** Pay an invoice (default flow). */
+  invoiceId?: string;
+  /** Or supply your own intent creator, e.g. for a membership order. */
+  createIntent?: () => Promise<{ clientSecret?: string }>;
+  title?: string;
   amount: number;
   currency?: string;
   onSuccess?: () => void;
@@ -79,7 +86,8 @@ function PaymentForm({ invoiceId, amount, currency = "vnd", onSuccess, onError }
   );
 }
 
-export default function StripePaymentButton({ invoiceId, amount, currency, onSuccess, onError }: StripePaymentButtonProps) {
+export default function StripePaymentButton({ invoiceId, createIntent, title = "Thanh toán qua Stripe", amount, currency, onSuccess, onError }: StripePaymentButtonProps) {
+  const { resolvedTheme } = useTheme();
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,15 +97,13 @@ export default function StripePaymentButton({ invoiceId, amount, currency, onSuc
     setError(null);
 
     try {
-      const response = await paymentGatewayService.createStripePaymentIntent({
-        invoiceId,
-        amount,
-        currency,
-      });
-
+      const response = createIntent
+        ? await createIntent()
+        : await paymentGatewayService.createStripePaymentIntent({ invoiceId: invoiceId!, amount, currency });
+      if (!response?.clientSecret) throw new Error("Không nhận được mã thanh toán từ máy chủ");
       setClientSecret(response.clientSecret);
     } catch (err: any) {
-      const errorMessage = err?.response?.data?.message || "Không thể khởi tạo thanh toán";
+      const errorMessage = err?.response?.data?.message || err?.message || "Không thể khởi tạo thanh toán";
       toast.error(errorMessage);
       setError(errorMessage);
       onError?.(errorMessage);
@@ -106,13 +112,21 @@ export default function StripePaymentButton({ invoiceId, amount, currency, onSuc
     }
   };
 
+  if (!stripePromise) {
+    return (
+      <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-300">
+        Thanh toán thẻ chưa được cấu hình (thiếu NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY).
+      </p>
+    );
+  }
+
   if (!clientSecret) {
     return (
       <div className="space-y-4">
         <div className="p-6 bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl border border-slate-700">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-lg font-semibold text-white mb-1">Thanh toán qua Stripe</h3>
+              <h3 className="text-lg font-semibold text-white mb-1">{title}</h3>
               <p className="text-slate-400 text-sm">Tổng tiền: {amount.toLocaleString("vi-VN")} đ</p>
             </div>
             <CreditCard className="w-8 h-8 text-blue-400" />
@@ -144,7 +158,7 @@ export default function StripePaymentButton({ invoiceId, amount, currency, onSuc
 
   const options: StripeElementsOptions = {
     clientSecret,
-    appearance: {
+    appearance: resolvedTheme === "light" ? { theme: "stripe" } : {
       theme: "night",
       variables: {
         colorPrimary: "#3b82f6",
@@ -161,7 +175,7 @@ export default function StripePaymentButton({ invoiceId, amount, currency, onSuc
   return (
     <div className="space-y-4">
       <div className="p-6 bg-gradient-to-br from-slate-900 to-slate-800 rounded-xl border border-slate-700">
-        <h3 className="text-lg font-semibold text-white mb-4">Thanh toán qua Stripe</h3>
+        <h3 className="text-lg font-semibold text-white mb-4">{title}</h3>
         <Elements options={options} stripe={stripePromise}>
           <PaymentForm invoiceId={invoiceId} amount={amount} currency={currency} onSuccess={onSuccess} onError={onError} />
         </Elements>

@@ -29,6 +29,7 @@ model User {
 
   passwordResetTokens PasswordResetToken[]
   notifications       Notification[]
+  @@index([createdAt])
 }
 
 ///////////////////////////////////////////////////////////
@@ -78,6 +79,7 @@ model Customer {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  @@index([createdAt])
 }
 
 ///////////////////////////////////////////////////////////
@@ -337,6 +339,13 @@ model Booking {
   review       Review?
 
   loyaltyTransactions LoyaltyTransaction[]
+  // List pages sort by createdAt; filters by status / customer / branch; availability by vehicle.
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([customerId, createdAt])
+  @@index([branchId, createdAt])
+  @@index([returnBranchId, createdAt])
+  @@index([vehicleId, status, pickupDate])
 }
 
 ///////////////////////////////////////////////////////////
@@ -499,6 +508,8 @@ model Invoice {
 
   payments   Payment[]
   surcharges Surcharge[]
+  @@index([customerId, createdAt])
+  @@index([createdAt])
 }
 
 ///////////////////////////////////////////////////////////
@@ -600,6 +611,8 @@ model AuditLog {
   entityType String?
   metadata   Json?
   createdAt  DateTime @default(now())
+  @@index([createdAt])
+  @@index([userId, createdAt])
 }
 
 ///////////////////////////////////////////////////////////
@@ -750,6 +763,7 @@ model Notification {
 
   user     User                 @relation(fields: [userId], references: [id])
   template NotificationTemplate? @relation(fields: [templateId], references: [id])
+  @@index([userId, status, createdAt])
 }
 
 model CustomerSegment {

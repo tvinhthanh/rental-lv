@@ -27,8 +27,10 @@ export const bookingService = {
     updateStatus: (id: string, status: string) =>
         api.put(`/bookings/${id}/status/${status}`).then(r => r.data),
     getDateAvailable: (vehicleId: string) => api.get(`/bookings/cars/${vehicleId}`).then(r => r.data),
-    async getByBranch(branchId: string) {
-        const res = await api.get(`/bookings/branch/${branchId}`);
+    /** Newest first, paged on the server (default 200, max 500). `status`: comma list. */
+    async getByBranch(branchId: string, params?: { status?: string; page?: number; limit?: number }) {
+        const qs = new URLSearchParams(Object.entries(params ?? {}).filter(([, v]) => v !== undefined).map(([k, v]) => [k, String(v)])).toString();
+        const res = await api.get(`/bookings/branch/${branchId}${qs ? `?${qs}` : ''}`);
         return res;
     }
 };

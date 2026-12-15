@@ -1,0 +1,2 @@
+db push with 14 new indexes on 1M data: 20492 ms
+indexes now 175 MB; Booking indexes: 8

@@ -169,6 +169,16 @@ export class BookingService {
     }
 
     // ============= LIST =============
+    /**
+     * Prisma counts with a $group over every matching document, even with no filter
+     * (~0.5 s at 1M bookings). Unfiltered, ask MongoDB's count command, which reads collection metadata.
+     */
+    private async countBookings(where: Prisma.BookingWhereInput) {
+        if (Object.keys(where).length) return this.prisma.booking.count({ where });
+        const res = (await this.prisma.$runCommandRaw({ count: 'Booking' })) as { n?: number };
+        return Number(res.n ?? 0);
+    }
+
     async findAll(query: BookingQueryDto) {
         const page = Number(query.page) || 1;
         const limit = Math.min(Number(query.limit) || 20, 100);
@@ -177,7 +187,10 @@ export class BookingService {
         const where: Prisma.BookingWhereInput = {};
 
         if (query.search) {
-            where.bookingCode = { contains: query.search, mode: 'insensitive' };
+            // Prefix search as a range. Prisma turns contains/startsWith into $regexMatch inside
+            // $expr, which never uses an index (~4 s at 1M bookings). Codes are stored upper-case.
+            const prefix = query.search.trim().toUpperCase();
+            where.bookingCode = { gte: prefix, lt: prefix + '\uffff' };
         }
 
         if (query.status) where.status = query.status;
@@ -185,7 +198,7 @@ export class BookingService {
         if (query.customerId) where.customerId = query.customerId;
         if (query.vehicleId) where.vehicleId = query.vehicleId;
 
-        const [items, total] = await this.prisma.$transaction([
+        const [items, total] = await Promise.all([
             this.prisma.booking.findMany({
                 where,
                 skip,
@@ -205,7 +218,7 @@ export class BookingService {
                     promotion: true
                 }
             }),
-            this.prisma.booking.count({ where })
+            this.countBookings(where),
         ]);
 
         return {
@@ -565,22 +578,39 @@ export class BookingService {
         };
     }
 
-    async getByBranch(branchId: string) {
-        const items = await this.prisma.booking.findMany({
-            where: { OR: [{ branchId }, { returnBranchId: branchId }] },
-            include: {
-                customer: true,
-                vehicle: { include: { category: true, branch: true } },
-                branch: true,
-                returnBranch: true,
-                contract: true,
-                deposit: true,
-                handover: true,
-                returnReport: true,
-                invoice: true
-            },
-            orderBy: { createdAt: 'desc' }
-        });
-        return { items, total: items.length };
+    /**
+     * Bookings picked up or returned at a branch, newest first, paged.
+     * Unpaged, a busy branch returned tens of thousands of rows with nine relations each
+     * and never finished on a 1M-booking dataset.
+     */
+    async getByBranch(branchId: string, query: { status?: string; page?: string; limit?: string } = {}) {
+        const page = Math.max(Number(query.page) || 1, 1);
+        const limit = Math.min(Math.max(Number(query.limit) || 200, 1), 500);
+        const statuses = query.status?.split(',').map((x) => x.trim()).filter(Boolean);
+        const where: Prisma.BookingWhereInput = {
+            OR: [{ branchId }, { returnBranchId: branchId }],
+            ...(statuses?.length && { status: { in: statuses } }),
+        };
+        const [items, total] = await this.prisma.$transaction([
+            this.prisma.booking.findMany({
+                where,
+                include: {
+                    customer: true,
+                    vehicle: { include: { category: true, branch: true } },
+                    branch: true,
+                    returnBranch: true,
+                    contract: true,
+                    deposit: true,
+                    handover: true,
+                    returnReport: true,
+                    invoice: true
+                },
+                orderBy: { createdAt: 'desc' },
+                skip: (page - 1) * limit,
+                take: limit,
+            }),
+            this.prisma.booking.count({ where }),
+        ]);
+        return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
     }
 }

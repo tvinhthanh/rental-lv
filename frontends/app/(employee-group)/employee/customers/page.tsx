@@ -47,7 +47,7 @@ export default function EmployeeCustomersPage() {
             try {
                 setLoadingCustomers(true);
 
-                const res = await bookingService.getByBranch(employee.branchId);
+                const res = await bookingService.getByBranch(employee.branchId, { limit: 500 });
                 const bookings = res?.items || res?.data?.items || [];
 
                 // Lấy unique khách hàng

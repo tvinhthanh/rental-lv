@@ -1,0 +1,158 @@
+{
+  "label": "1m-no-index",
+  "base": "http://localhost:3002/api",
+  "runs": 5,
+  "at": "2026-12-15T16:14:47.478Z",
+  "results": [
+    {
+      "name": "bookings.page1",
+      "path": "/bookings?limit=20",
+      "status": 200,
+      "kb": 49,
+      "n": 5,
+      "p50": 985,
+      "max": 1235,
+      "error": null
+    },
+    {
+      "name": "bookings.page2500 (deep skip)",
+      "path": "/bookings?limit=20&page=2500",
+      "status": 200,
+      "kb": 49,
+      "n": 5,
+      "p50": 1154,
+      "max": 1251,
+      "error": null
+    },
+    {
+      "name": "bookings.status=PENDING",
+      "path": "/bookings?limit=20&status=PENDING",
+      "status": 200,
+      "kb": 49,
+      "n": 5,
+      "p50": 1204,
+      "max": 1408,
+      "error": null
+    },
+    {
+      "name": "bookings.search code",
+      "path": "/bookings?limit=20&search=LT-0999",
+      "status": 200,
+      "kb": 49,
+      "n": 5,
+      "p50": 3942,
+      "max": 4885,
+      "error": null
+    },
+    {
+      "name": "bookings.byCustomer",
+      "path": "/bookings?limit=20&customerId=6b216660329504f3739279ce",
+      "status": 200,
+      "kb": 35,
+      "n": 5,
+      "p50": 881,
+      "max": 1104,
+      "error": null
+    },
+    {
+      "name": "bookings.byVehicle",
+      "path": "/bookings?limit=20&vehicleId=6b21665c329504f37390b38e",
+      "status": 200,
+      "kb": 50,
+      "n": 5,
+      "p50": 826,
+      "max": 1133,
+      "error": null
+    },
+    {
+      "name": "bookings.byBranch filter",
+      "path": "/bookings?limit=20&branchId=6b21665c329504f37390b0dc",
+      "status": 200,
+      "kb": 49,
+      "n": 5,
+      "p50": 844,
+      "max": 1162,
+      "error": null
+    },
+    {
+      "name": "bookings.dashboard (limit 100)",
+      "path": "/bookings?limit=100",
+      "status": 200,
+      "kb": 246,
+      "n": 5,
+      "p50": 785,
+      "max": 821,
+      "error": null
+    },
+    {
+      "name": "bookings.availability (car)",
+      "path": "/bookings/cars/6b21665c329504f37390b38e",
+      "status": 200,
+      "kb": 0,
+      "n": 5,
+      "p50": 727,
+      "max": 847,
+      "error": null
+    },
+    {
+      "name": "customers.page1",
+      "path": "/customers?limit=20",
+      "status": 200,
+      "kb": 12,
+      "n": 5,
+      "p50": 100,
+      "max": 119,
+      "error": null
+    },
+    {
+      "name": "customers.search name",
+      "path": "/customers?limit=20&search=Minh%20Nam",
+      "status": 200,
+      "kb": 0,
+      "n": 5,
+      "p50": 778,
+      "max": 788,
+      "error": null
+    },
+    {
+      "name": "customers.search phone",
+      "path": "/customers?limit=20&search=0910500",
+      "status": 200,
+      "kb": 0,
+      "n": 5,
+      "p50": 815,
+      "max": 1032,
+      "error": null
+    },
+    {
+      "name": "vehicles.list",
+      "path": "/vehicles?limit=20",
+      "status": 200,
+      "kb": 0,
+      "n": 5,
+      "p50": 5,
+      "max": 39,
+      "error": null
+    },
+    {
+      "name": "users.list",
+      "path": "/users?limit=20",
+      "status": 200,
+      "kb": 4,
+      "n": 5,
+      "p50": 98,
+      "max": 124,
+      "error": null
+    },
+    {
+      "name": "bookings.branch/:id (no paging)",
+      "path": "/bookings/branch/6b21665c329504f37390b0dc",
+      "status": 0,
+      "kb": 0,
+      "n": 0,
+      "p50": null,
+      "max": null,
+      "error": "timeout 120s"
+    }
+  ]
+}

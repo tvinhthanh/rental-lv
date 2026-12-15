@@ -25,10 +25,16 @@ export class BookingController {
         return this.service.getDateAvailable(carId);
     }
 
+    /** Paged, newest first. `status` takes a comma list, e.g. CONTRACTED,ONGOING. */
     @Get('branch/:branchId')
     @Staff()
-    getByBranch(@Param('branchId') branchId: string) {
-        return this.service.getByBranch(branchId);
+    getByBranch(
+        @Param('branchId') branchId: string,
+        @Query('status') status?: string,
+        @Query('page') page?: string,
+        @Query('limit') limit?: string,
+    ) {
+        return this.service.getByBranch(branchId, { status, page, limit });
     }
 
     @Get(':id')

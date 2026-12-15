@@ -74,7 +74,7 @@ export default function CreateReturnModal({ branchId, onClose, onSuccess }: Crea
         async function loadBookings() {
             try {
                 setLoadingBookings(true);
-                const res = await bookingService.getByBranch(branchId);
+                const res = await bookingService.getByBranch(branchId, { status: "ONGOING", limit: 500 });
                 const items = Array.isArray(res?.items) ? res.items : (Array.isArray(res) ? res : []);
                 
                 // Lọc bookings có contract, deposit, handover nhưng chưa có return report và status là ONGOING

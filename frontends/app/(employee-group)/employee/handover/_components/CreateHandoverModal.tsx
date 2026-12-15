@@ -58,7 +58,7 @@ export default function CreateHandoverModal({ branchId, onClose, onSuccess }: Cr
         async function loadBookings() {
             try {
                 setLoadingBookings(true);
-                const res = await bookingService.getByBranch(branchId);
+                const res = await bookingService.getByBranch(branchId, { status: "CONTRACTED", limit: 500 });
                 const items = Array.isArray(res?.items) ? res.items : (Array.isArray(res) ? res : []);
                 
                 // Lọc bookings có contract và deposit nhưng chưa có handover

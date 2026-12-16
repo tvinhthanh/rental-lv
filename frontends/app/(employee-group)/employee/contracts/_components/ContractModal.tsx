@@ -61,8 +61,6 @@ export default function ContractModal({ contract, onClose, onRefresh }: Contract
     const [showHandoverModal, setShowHandoverModal] = useState(false);
     const [employee, setEmployee] = useState<any | null>(null);
 
-    if (!contract) return null;
-
     async function handleDownload() {
         if (!contract.fileUrl) return;
 
@@ -96,7 +94,7 @@ export default function ContractModal({ contract, onClose, onRefresh }: Contract
         }
     }
 
-    const booking = contract.booking;
+    const booking = contract?.booking;
     const customer = booking?.customer;
     const vehicle = booking?.vehicle;
     const bookingId = booking?.id;
@@ -177,6 +175,9 @@ export default function ContractModal({ contract, onClose, onRefresh }: Contract
             setDepositTotalAmount(String(Math.round(booking.totalAmount * 0.3)));
         }
     }, [contract, booking]);
+
+    // Đặt sau mọi hook: return sớm trước hook làm sai thứ tự hook khi contract đổi null <-> có giá trị
+    if (!contract) return null;
 
     // Deposit form validation
     function validateDepositForm(): boolean {

@@ -40,11 +40,7 @@ export default function BlogPage() {
             });
     }, []);
 
-    useEffect(() => {
-        loadPosts();
-    }, [selectedCategory, keyword, page]);
-
-    const loadPosts = async () => {
+    async function loadPosts() {
         try {
             setLoading(true);
             setError(null);
@@ -64,6 +60,10 @@ export default function BlogPage() {
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        loadPosts();
+    }, [selectedCategory, keyword, page]);
 
     const latestHighlight = useMemo(() => posts[0], [posts]);
 

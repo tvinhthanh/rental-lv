@@ -7,6 +7,9 @@
     "dev:frontend": "pnpm --filter frontends dev",
     "build:backend": "pnpm --filter rental-backend build",
     "build:frontend": "pnpm --filter frontends build",
+    "lint": "pnpm --filter rental-backend lint && pnpm --filter frontends lint",
+    "lint:backend": "pnpm --filter rental-backend lint",
+    "lint:frontend": "pnpm --filter frontends lint",
     "prisma:generate": "pnpm --filter rental-backend prisma:generate",
     "prisma:push": "pnpm --filter rental-backend prisma:push"
   }

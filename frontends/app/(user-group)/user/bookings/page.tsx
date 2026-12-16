@@ -65,12 +65,12 @@ export default function UserBookingsPage() {
                 <div className="max-w-lg text-center space-y-3">
                     <h1 className="text-2xl font-semibold text-white">Bạn cần hồ sơ khách hàng</h1>
                     <p className="text-blue-100">Vui lòng cập nhật hồ sơ để xem và quản lý các lượt đặt xe.</p>
-                    <a
+                    <Link
                         href="/user/profile"
                         className="inline-block px-5 py-3 bg-white text-[#0b1f3a] rounded-lg font-semibold shadow hover:-translate-y-0.5 transition"
                     >
                         Cập nhật hồ sơ
-                    </a>
+                    </Link>
                 </div>
             </div>
         );
@@ -95,12 +95,12 @@ export default function UserBookingsPage() {
                     <div className="rounded-2xl border border-white/10 bg-white/5 p-10 text-center text-blue-100">
                         Chưa có lượt đặt xe nào. Khám phá xe và đặt ngay!
                         <div className="mt-4">
-                            <a
+                            <Link
                                 href="/user/cars"
                                 className="inline-block px-5 py-3 bg-white text-[#0b1f3a] font-semibold rounded-lg shadow hover:-translate-y-0.5 transition"
                             >
                                 Xem xe
-                            </a>
+                            </Link>
                         </div>
                     </div>
                 ) : (
@@ -131,8 +131,7 @@ export default function UserBookingsPage() {
                                     </div>
                                     <span
                                         className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                                            // @ts-ignore
-                                            statusColor[b.status] || "bg-white/10 text-white"
+                                            (statusColor as Record<string, string>)[b.status] || "bg-white/10 text-white"
                                         }`}
                                     >
                                         {b.status}

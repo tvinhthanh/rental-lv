@@ -78,12 +78,7 @@ export default function SettingsPage() {
     const [saving, setSaving] = useState(false);
     const [activeTab, setActiveTab] = useState<"system" | "website" | "content">("system");
 
-    useEffect(() => {
-        // Load settings from localStorage or API
-        loadSettings();
-    }, []);
-
-    const loadSettings = async () => {
+    async function loadSettings() {
         try {
             setLoading(true);
             // Load from API
@@ -104,6 +99,11 @@ export default function SettingsPage() {
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        // Load settings from localStorage or API
+        loadSettings();
+    }, []);
 
     const handleChange = (key: keyof SettingsData, value: any) => {
         setSettings((prev) => ({

@@ -9,6 +9,9 @@ const eslintConfig = defineConfig([
   {
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
+      // Rule mới của React Compiler: ~60 trang tải dữ liệu bằng "useEffect -> setState".
+      // Code vẫn chạy đúng; để cảnh báo cho tới khi chuyển dần sang cách tải dữ liệu khác.
+      "react-hooks/set-state-in-effect": "warn",
     },
   },
 

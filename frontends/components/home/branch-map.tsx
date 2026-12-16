@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useEffect, useRef } from "react";
 import { MapPin } from "lucide-react";
 
@@ -47,12 +48,12 @@ export default function BranchMap() {
               <h2 className="text-3xl font-bold bg-gradient-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent">Đón xe tại vị trí thuận tiện</h2>
             </div>
           </div>
-          <a
+          <Link
             href="/user/cars"
             className="px-4 py-2 bg-white text-[#0b1f3a] rounded-lg font-semibold shadow hover:-translate-y-0.5 transition"
           >
             Xem xe gần bạn
-          </a>
+          </Link>
         </div>
 
         <div className="grid md:grid-cols-3 gap-4 mb-6">

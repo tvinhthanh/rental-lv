@@ -251,7 +251,9 @@ export class ContractService {
     private async generateContractPdfBuffer(booking: any, contract: any): Promise<Buffer> {
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         const PdfPrinter = require('pdfmake');
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const fs = require('fs');
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
         const path = require('path');
 
         // Tìm font hỗ trợ tiếng Việt tốt nhất
@@ -260,7 +262,7 @@ export class ContractService {
             ? 'C:/Windows/Fonts' 
             : '/usr/share/fonts';
         
-        let fonts: any = {};
+        const fonts: any = {};
         let defaultFont = 'Roboto';
         
         // 1. Thử Times New Roman (Windows - hỗ trợ tiếng Việt tốt)

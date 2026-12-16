@@ -183,7 +183,7 @@ export class VehicleService {
     // ----------------------------------------------------------
     async create(dto: CreateVehicleDto, actorId?: string) {
         let priceListId = dto.priceListId || null;
-        let override = dto.overridePriceEnabled ?? false;
+        const override = dto.overridePriceEnabled ?? false;
 
         if (override) {
             priceListId = null;

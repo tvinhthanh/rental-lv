@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toWebP, getImageLoading } from "@/lib/image-utils";
 
@@ -52,18 +53,18 @@ export default function Hero() {
                         Đội xe đời mới, bảo hiểm đầy đủ, hỗ trợ 24/7. Chọn xe, đặt lịch và nhận xe tại chi nhánh gần nhất.
                     </p>
                             <div className="flex flex-wrap gap-3 pt-2">
-                        <a
+                        <Link
                             href="/user/cars"
                                     className="px-5 py-3 bg-slate-900/80 border border-slate-700 text-slate-50 backdrop-blur-sm font-semibold rounded-lg hover:bg-slate-800 hover:-translate-y-0.5 transition hover:shadow-xl"
                         >
                             Xem danh sách xe
-                        </a>
-                        <a
+                        </Link>
+                        <Link
                             href="/user/bookings"
                                     className="px-5 py-3 bg-gradient-to-r from-indigo-600 to-cyan-500 hover:scale-[1.02] active:scale-[0.98] text-white font-semibold rounded-lg shadow-lg shadow-cyan-500/20 hover:shadow-xl transition"
                         >
                             Bắt đầu đặt xe
-                        </a>
+                        </Link>
                     </div>
                             <div className="flex flex-wrap gap-6 pt-4 text-sm font-medium text-slate-200">
                                 <span>Xe mới 2022-2024</span>

@@ -41,10 +41,17 @@ export default function LoginForm({ onChangeView }: LoginFormProps) {
         toast.success("Logged in successfully");
 
         const role = localStorage.getItem("role");
+        const home = role === "ADMIN" ? "/admin/dashboard" : role === "EMPLOYEE" ? "/employee" : "/";
 
-        if (role === "ADMIN") router.push("/admin/dashboard");
-        else if (role === "EMPLOYEE") router.push("/employee");
-        else router.push("/");
+        // middleware.ts sends signed-out visitors here with ?next=<path>. Follow it only for a local
+        // path this role may open, so the link can't bounce anyone to another site.
+        const next = new URLSearchParams(window.location.search).get("next") ?? "";
+        const local = next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\");
+        const allowed =
+          (next.startsWith("/admin") && role === "ADMIN") ||
+          (next.startsWith("/employee") && role === "EMPLOYEE") ||
+          next.startsWith("/user");
+        router.push(local && allowed ? next : home);
       },
       onError: (err: any) => {
         toast.error(err?.message || "Login failed");

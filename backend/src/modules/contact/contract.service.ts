@@ -399,7 +399,7 @@ export class ContractService {
                     margin: [60, 10, 60, 20],
                     text: [
                         { text: 'Hotline: 1900 1234 | Email: info@rentalsystem.com\n', fontSize: 9, color: '#6b7280', font: fontName },
-                        { text: 'Địa chỉ: 123 Đường ABC, Quận 1, TP.HCM', fontSize: 9, color: '#6b7280', font: fontName }
+                        { text: 'Địa chỉ: 123 Nguyễn Huệ, Phường Sài Gòn, TP. Hồ Chí Minh', fontSize: 9, color: '#6b7280', font: fontName }
                     ],
                     alignment: 'center'
                 };

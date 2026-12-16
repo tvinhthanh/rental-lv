@@ -24,8 +24,11 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  customer Customer?
-  employee Employee?
+  /// At most one per user, enforced in code (CustomerService.create). Not a 1-1 relation because
+  /// Prisma would then need @unique on Customer.userId, and MongoDB counts every customer without
+  /// an account as userId = null, so only one walk-in customer could ever exist.
+  customers Customer[]
+  employee  Employee?
 
   passwordResetTokens PasswordResetToken[]
   notifications       Notification[]
@@ -70,7 +73,8 @@ model Customer {
   /// Lower-case, accent-free name words, phone and email; see customer-search.ts
   searchTokens String[]
 
-  userId String? @unique @db.ObjectId
+  /// Empty for walk-in customers and leads who have no account yet.
+  userId String? @db.ObjectId
   user   User?   @relation(fields: [userId], references: [id])
 
   bookings            Booking[]
@@ -82,8 +86,11 @@ model Customer {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  leads Lead[]
+
   @@index([createdAt])
   @@index([searchTokens])
+  @@index([userId])
 }
 
 ///////////////////////////////////////////////////////////
@@ -148,6 +155,7 @@ model Branch {
 
   returnBranchBookings Booking[]      @relation("ReturnBranch")
   returnReportBranches ReturnReport[] @relation("ReturnReportBranch")
+  leads Lead[]
 }
 
 ///////////////////////////////////////////////////////////
@@ -185,6 +193,8 @@ model PriceList {
   id          String   @id @default(auto()) @map("_id") @db.ObjectId
   name        String
   description String?
+  /// Car photo shown on the home page price card
+  imageUrl    String?
   currency    String   @default("VND")
 
   dailyRate   Float
@@ -251,6 +261,7 @@ model Vehicle {
   bookings         Booking[]
   reviews          Review[]
   pricingRules     PricingRule[]
+  leads Lead[]
 }
 
 
@@ -532,7 +543,8 @@ model Payment {
   createdAt DateTime @default(now())
 
   invoice Invoice @relation(fields: [invoiceId], references: [id])
-  @@index([status, paidAt])
+  /// amount is included so revenue sums read only the index (covered): 873k payments 2.9 s → 0.55 s
+  @@index([status, paidAt, amount])
 }
 
 ///////////////////////////////////////////////////////////
@@ -938,4 +950,44 @@ model MembershipOrder {
 
   @@index([customerId, status])
   @@index([status, createdAt])
+}
+
+///////////////////////////////////////////////////////////
+// LEAD: a visitor without an account asks to be called back
+///////////////////////////////////////////////////////////
+model Lead {
+  id String @id @default(auto()) @map("_id") @db.ObjectId
+
+  fullName      String
+  /// Digits only, local form (0xxxxxxxxx)
+  phone         String
+  email         String?
+  note          String?
+  preferredDate DateTime?
+  source        String    @default("WEBSITE")
+
+  vehicleId String? @db.ObjectId
+  /// Branch that should call back: the vehicle's branch, empty when no vehicle was chosen
+  branchId  String? @db.ObjectId
+
+  /// NEW → CONTACTED → CONVERTED | LOST
+  status          String    @default("NEW")
+  contactAttempts Int       @default(0)
+  contactNote     String?
+  contactedAt     DateTime?
+  /// User id of the staff member who last handled it
+  handledById     String?   @db.ObjectId
+  /// Set when converted into a customer profile
+  customerId      String?   @db.ObjectId
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicle  Vehicle?  @relation(fields: [vehicleId], references: [id])
+  branch   Branch?   @relation(fields: [branchId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([branchId, status, createdAt])
+  @@index([phone, createdAt])
 }

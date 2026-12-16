@@ -1,4 +1,4 @@
-import { IsBooleanString, IsNumberString, IsOptional, IsString } from 'class-validator';
+import { IsBooleanString, IsMongoId, IsNumberString, IsOptional, IsString } from 'class-validator';
 
 export class VehicleQueryDto {
     @IsOptional()
@@ -16,6 +16,11 @@ export class VehicleQueryDto {
     @IsOptional()
     @IsString()
     categoryId?: string;
+
+    /** Price list ("gói thuê") the visitor picked on the home page */
+    @IsOptional()
+    @IsMongoId()
+    priceListId?: string;
 
     @IsOptional()
     @IsNumberString()

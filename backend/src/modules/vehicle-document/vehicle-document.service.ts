@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { RedisService } from '@/shared/redis/redis.service';
 import { CreateVehicleDocumentDto } from './dto/create-vehicle-document.dto';
 import { UpdateVehicleDocumentDto } from './dto/update-vehicle-document.dto';
 import { VehicleDocumentQueryDto } from './dto/vehicle-document-query.dto';
@@ -9,8 +10,21 @@ import { VehicleDocumentQueryDto } from './dto/vehicle-document-query.dto';
 export class VehicleDocumentService {
     constructor(
         private prisma: PrismaService,
-        private audit: AuditLogService
+        private audit: AuditLogService,
+        private redis: RedisService,
     ) { }
+
+    /** Documents decide which vehicles customers can see, so cached vehicle lists are stale after a change. */
+    private async clearVehicleListCache() {
+        try {
+            const client = this.redis.getClient();
+            if (client?.status !== 'ready') return;
+            const keys = await client.keys('vehicles:list:*');
+            if (keys.length) await client.del(...keys);
+        } catch {
+            // Cache entries expire after 5 minutes anyway.
+        }
+    }
 
     async findAll(query: VehicleDocumentQueryDto) {
         const page = Number(query.page) > 0 ? Number(query.page) : 1;
@@ -87,6 +101,7 @@ export class VehicleDocumentService {
         });
 
         await this.audit.log(actorId ?? null, 'CREATE', 'VehicleDocument', doc.id, doc);
+        await this.clearVehicleListCache();
         return doc;
     }
 
@@ -113,13 +128,16 @@ export class VehicleDocumentService {
             before: existing,
             after: doc
         });
+        await this.clearVehicleListCache();
         return doc;
     }
 
     async delete(id: string, actorId?: string) {
         await this.findOne(id);
         await this.audit.log(actorId ?? null, 'DELETE', 'VehicleDocument', id);
-        return this.prisma.vehicleDocument.delete({ where: { id } });
+        const deleted = await this.prisma.vehicleDocument.delete({ where: { id } });
+        await this.clearVehicleListCache();
+        return deleted;
     }
 }
 

@@ -54,7 +54,7 @@ export class MembershipService implements OnModuleInit, OnModuleDestroy {
     }
 
     async me(user: AuthUser) {
-        const customer = await this.prisma.customer.findUnique({ where: { userId: user.id } });
+        const customer = await this.prisma.customer.findFirst({ where: { userId: user.id } });
         if (!customer) throw new NotFoundException('No customer profile for this account');
         const pendingOrders = await this.prisma.membershipOrder.findMany({
             where: { customerId: customer.id, status: 'PENDING' },

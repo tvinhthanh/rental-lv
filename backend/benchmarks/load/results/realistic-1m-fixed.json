@@ -1,0 +1,208 @@
+{
+  "label": "realistic-1m-fixed",
+  "base": "http://localhost:3002/api",
+  "runs": 5,
+  "at": "2026-12-15T18:03:50.107Z",
+  "results": [
+    {
+      "name": "bookings.page1",
+      "path": "/bookings?limit=20",
+      "status": 200,
+      "kb": 57,
+      "n": 5,
+      "p50": 54,
+      "max": 79,
+      "error": null
+    },
+    {
+      "name": "bookings.page2500 (deep skip)",
+      "path": "/bookings?limit=20&page=2500",
+      "status": 200,
+      "kb": 62,
+      "n": 5,
+      "p50": 68,
+      "max": 77,
+      "error": null
+    },
+    {
+      "name": "bookings.status=PENDING",
+      "path": "/bookings?limit=20&status=PENDING",
+      "status": 200,
+      "kb": 54,
+      "n": 5,
+      "p50": 52,
+      "max": 78,
+      "error": null
+    },
+    {
+      "name": "bookings.search code",
+      "path": "/bookings?limit=20&search=BKG-EB9",
+      "status": 200,
+      "kb": 61,
+      "n": 5,
+      "p50": 43,
+      "max": 52,
+      "error": null
+    },
+    {
+      "name": "bookings.byCustomer",
+      "path": "/bookings?limit=20&customerId=6b213b8b087767956985babf",
+      "status": 200,
+      "kb": 43,
+      "n": 5,
+      "p50": 45,
+      "max": 48,
+      "error": null
+    },
+    {
+      "name": "bookings.byVehicle",
+      "path": "/bookings?limit=20&vehicleId=6b2113918e144d2213e7f244",
+      "status": 200,
+      "kb": 63,
+      "n": 5,
+      "p50": 47,
+      "max": 63,
+      "error": null
+    },
+    {
+      "name": "bookings.byBranch filter",
+      "path": "/bookings?limit=20&branchId=6b2113918e144d2213e7f229",
+      "status": 200,
+      "kb": 62,
+      "n": 5,
+      "p50": 51,
+      "max": 59,
+      "error": null
+    },
+    {
+      "name": "bookings.dashboard (limit 100)",
+      "path": "/bookings?limit=100",
+      "status": 200,
+      "kb": 278,
+      "n": 5,
+      "p50": 83,
+      "max": 90,
+      "error": null
+    },
+    {
+      "name": "bookings.availability (car)",
+      "path": "/bookings/cars/6b2113918e144d2213e7f244",
+      "status": 200,
+      "kb": 0,
+      "n": 5,
+      "p50": 9,
+      "max": 10,
+      "error": null
+    },
+    {
+      "name": "customers.page1",
+      "path": "/customers?limit=20",
+      "status": 200,
+      "kb": 16,
+      "n": 5,
+      "p50": 21,
+      "max": 21,
+      "error": null
+    },
+    {
+      "name": "customers.search name",
+      "path": "/customers?limit=20&search=Minh%20Nam",
+      "status": 200,
+      "kb": 16,
+      "n": 5,
+      "p50": 43,
+      "max": 61,
+      "error": null
+    },
+    {
+      "name": "customers.search phone",
+      "path": "/customers?limit=20&search=0987654",
+      "status": 200,
+      "kb": 0,
+      "n": 5,
+      "p50": 14,
+      "max": 25,
+      "error": null
+    },
+    {
+      "name": "customers.search \"nguyen\"",
+      "path": "/customers?limit=20&search=nguyen",
+      "status": 200,
+      "kb": 16,
+      "n": 5,
+      "p50": 86,
+      "max": 93,
+      "error": null
+    },
+    {
+      "name": "customers.search \"Trần Linh\"",
+      "path": "/customers?limit=20&search=Tr%E1%BA%A7n%20Linh",
+      "status": 200,
+      "kb": 16,
+      "n": 5,
+      "p50": 24,
+      "max": 26,
+      "error": null
+    },
+    {
+      "name": "customers.search phone prefix",
+      "path": "/customers?limit=20&search=0912",
+      "status": 200,
+      "kb": 16,
+      "n": 5,
+      "p50": 32,
+      "max": 36,
+      "error": null
+    },
+    {
+      "name": "customers.search email",
+      "path": "/customers?limit=20&search=linh.nguyen",
+      "status": 200,
+      "kb": 17,
+      "n": 5,
+      "p50": 34,
+      "max": 37,
+      "error": null
+    },
+    {
+      "name": "dashboard.stats",
+      "path": "/dashboard/stats",
+      "status": 200,
+      "kb": 7,
+      "n": 5,
+      "p50": 13,
+      "max": 783,
+      "error": null
+    },
+    {
+      "name": "vehicles.list",
+      "path": "/vehicles?limit=20",
+      "status": 200,
+      "kb": 35,
+      "n": 5,
+      "p50": 8,
+      "max": 27,
+      "error": null
+    },
+    {
+      "name": "users.list",
+      "path": "/users?limit=20",
+      "status": 200,
+      "kb": 4,
+      "n": 5,
+      "p50": 82,
+      "max": 97,
+      "error": null
+    },
+    {
+      "name": "bookings.branch/:id (no paging)",
+      "path": "/bookings/branch/6b2113918e144d2213e7f229",
+      "status": 200,
+      "kb": 738,
+      "n": 1,
+      "p50": 551,
+      "max": 551,
+      "error": null
+    }
+  ]
+}

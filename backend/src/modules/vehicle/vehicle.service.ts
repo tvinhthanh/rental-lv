@@ -4,7 +4,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
 import { VehicleQueryDto } from './dto/vehicle-query.dto';
-import { checkVehicleDocumentsComplete } from '@/common/utils/vehicle-document-checker';
+import { checkVehicleDocumentsComplete, documentReadyVehicleIds } from '@/common/utils/vehicle-document-checker';
 import { RedisService } from '@/shared/redis/redis.service';
 
 import { NotificationGateway } from '../notification/notification.gateway';
@@ -49,8 +49,8 @@ export class VehicleService {
             console.error('Failed to get vehicles from cache:', err);
         }
 
-        const page = Number(query.page) || 1;
-        const limit = Number(query.limit) || 20;
+        const page = Math.max(Number(query.page) || 1, 1);
+        const limit = Math.min(Math.max(Number(query.limit) || 20, 1), 1000);
         const skip = (page - 1) * limit;
 
         const where: any = {};
@@ -66,8 +66,16 @@ export class VehicleService {
         if (query.status) where.status = query.status;
         if (query.branchId) where.branchId = query.branchId;
         if (query.categoryId) where.categoryId = query.categoryId;
+        if (query.priceListId) where.priceListId = query.priceListId;
 
-        const [allVehicles, total] = await this.prisma.$transaction([
+        // Customers only see vehicles with valid registration and insurance (admin passes skipDocumentCheck=true).
+        // Filter in the query, before paging: filtering each page afterwards returned short pages
+        // and reported the page's count as the total.
+        if (query.skipDocumentCheck !== 'true') {
+            where.id = { in: await documentReadyVehicleIds(this.prisma) };
+        }
+
+        const [items, total] = await Promise.all([
             this.prisma.vehicle.findMany({
                 where,
                 skip,
@@ -84,52 +92,7 @@ export class VehicleService {
             this.prisma.vehicle.count({ where })
         ]);
 
-        // Nếu skipDocumentCheck=true (admin), không filter giấy tờ
-        const skipDocumentCheck = query.skipDocumentCheck === 'true';
-        
-        let result: any;
-        if (skipDocumentCheck) {
-            // Admin: trả về tất cả xe không filter
-            result = {
-                items: allVehicles,
-                total,
-                page,
-                limit,
-                totalPages: Math.ceil(total / limit)
-            };
-        } else {
-            // User: Filter ra những xe có đủ giấy tờ (chỉ hiển thị xe đủ giấy tờ cho user)
-            const itemsWithDocuments = [];
-            const now = new Date();
-            const requiredDocTypes = ['REGISTRATION', 'INSURANCE'];
-
-            for (const vehicle of allVehicles) {
-                const docs = (vehicle as any).vehicleDocuments ?? [];
-                let isValid = true;
-                for (const requiredType of requiredDocTypes) {
-                    const doc = docs.find((d: any) => d.docType === requiredType);
-                    if (!doc) {
-                        isValid = false;
-                        break;
-                    }
-                    if (doc.expiresAt && new Date(doc.expiresAt) < now) {
-                        isValid = false;
-                        break;
-                    }
-                }
-                if (isValid) {
-                    itemsWithDocuments.push(vehicle);
-                }
-            }
-
-            result = {
-                items: itemsWithDocuments,
-                total: itemsWithDocuments.length, // Total sau khi filter
-                page,
-                limit,
-                totalPages: Math.ceil(itemsWithDocuments.length / limit)
-            };
-        }
+        const result = { items, total, page, limit, totalPages: Math.ceil(total / limit) };
 
         try {
             await this.redisService.set(cacheKey, JSON.stringify(result), 300); // Cache for 5 mins

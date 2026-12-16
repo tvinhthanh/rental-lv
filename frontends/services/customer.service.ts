@@ -3,6 +3,11 @@ import { APIRequest } from "@/lib/api";
 const api = new APIRequest();
 
 export const customerService = {
+    // GET /customers/branch/:branchId: customers who booked at the branch, with count/spend/last booking there
+    getByBranch(branchId: string, params?: { page?: number; limit?: number }) {
+        const qs = toQueryString(params);
+        return api.get(`/customers/branch/${branchId}${qs}`);
+    },
     getAll(params?: Record<string, any>) {
         const qs = toQueryString(params);
         return api.get(`/customers${qs}`);

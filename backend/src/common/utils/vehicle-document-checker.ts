@@ -45,3 +45,26 @@ export async function checkVehicleDocumentsComplete(
     };
 }
 
+
+export const REQUIRED_VEHICLE_DOC_TYPES = ['REGISTRATION', 'INSURANCE'];
+
+/**
+ * Ids of vehicles that have every required document and none expired, decided in one query
+ * so callers can filter before paging (filtering a page afterwards gave short pages and a wrong total).
+ */
+export async function documentReadyVehicleIds(prisma: PrismaService): Promise<string[]> {
+    const docs = await prisma.vehicleDocument.findMany({
+        where: {
+            docType: { in: REQUIRED_VEHICLE_DOC_TYPES },
+            OR: [{ expiresAt: null }, { expiresAt: { isSet: false } }, { expiresAt: { gte: new Date() } }],
+        },
+        select: { vehicleId: true, docType: true },
+    });
+    const byVehicle = new Map<string, Set<string>>();
+    for (const d of docs) {
+        const set = byVehicle.get(d.vehicleId) ?? new Set<string>();
+        set.add(d.docType);
+        byVehicle.set(d.vehicleId, set);
+    }
+    return [...byVehicle].filter(([, set]) => REQUIRED_VEHICLE_DOC_TYPES.every((t) => set.has(t))).map(([id]) => id);
+}

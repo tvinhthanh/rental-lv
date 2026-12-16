@@ -33,20 +33,70 @@ export class CustomerService {
             return { items, page, total, limit, totalPages: Math.ceil(total / limit) };
         }
 
-        // Matching ids from the searchTokens index, then the rows through Prisma for the usual shape.
-        const [res] = (await this.prisma.customer.aggregateRaw({
-            pipeline: [
-                { $match: filter as Prisma.InputJsonObject },
-                { $sort: { createdAt: -1 } },
-                { $facet: { ids: [{ $skip: skip }, { $limit: limit }, { $project: { _id: 1 } }], total: [{ $count: 'n' }] } },
-            ],
-        })) as unknown as { ids: { _id: { $oid: string } }[]; total: { n: number }[] }[];
-        const ids = res?.ids.map((d) => d._id.$oid) ?? [];
-        const total = res?.total[0]?.n ?? 0;
+        // Page and count as two queries. One $facet made MongoDB load and sort every match before
+        // taking 20: "nguyen" matches ~38% of customers (78k of 200k), which took 1.8 s. Split, the
+        // page query lets the planner walk the createdAt index and stop after `limit` rows (2 ms),
+        // and the count only touches index keys (~50 ms).
+        const match = { $match: filter as Prisma.InputJsonObject };
+        const [idRows, countRows] = (await Promise.all([
+            this.prisma.customer.aggregateRaw({
+                pipeline: [match, { $sort: { createdAt: -1 } }, { $skip: skip }, { $limit: limit }, { $project: { _id: 1 } }],
+            }),
+            this.prisma.customer.aggregateRaw({ pipeline: [match, { $count: 'n' }] }),
+        ])) as unknown as [{ _id: { $oid: string } }[], { n: number }[]];
+        const ids = idRows.map((d) => d._id.$oid);
+        const total = countRows[0]?.n ?? 0;
         const rows = ids.length ? await this.prisma.customer.findMany({ where: { id: { in: ids } } }) : [];
         const byId = new Map(rows.map((r) => [r.id, r]));
         const items = ids.map((id) => byId.get(id)).filter(Boolean);
         return { items, page, total, limit, totalPages: Math.ceil(total / limit) };
+    }
+
+    /**
+     * Customers who booked at a branch (pick-up or return), most recent first, with their booking
+     * count, spend and last booking there. Grouped in the database: the employee page used to fetch
+     * the branch's bookings and group them in the browser, which missed everyone past the first page.
+     */
+    async findByBranch(branchId: string, query: { page?: string; limit?: string } = {}) {
+        if (!/^[a-f\d]{24}$/i.test(branchId)) throw new BadRequestException('Invalid branch id');
+        const page = Math.max(Number(query.page) || 1, 1);
+        const limit = Math.min(Math.max(Number(query.limit) || 50, 1), 100);
+        const branch = { $oid: branchId };
+
+        const [res] = (await this.prisma.booking.aggregateRaw({
+            pipeline: [
+                { $match: { $or: [{ branchId: branch }, { returnBranchId: branch }] } },
+                {
+                    $group: {
+                        _id: '$customerId',
+                        bookingCount: { $sum: 1 },
+                        totalSpent: { $sum: '$totalAmount' },
+                        lastBookingDate: { $max: '$createdAt' },
+                    },
+                },
+                { $sort: { lastBookingDate: -1 } },
+                { $facet: { rows: [{ $skip: (page - 1) * limit }, { $limit: limit }], total: [{ $count: 'n' }] } },
+            ],
+        })) as unknown as {
+            rows: { _id: { $oid: string }; bookingCount: number; totalSpent: number; lastBookingDate: { $date: string } }[];
+            total: { n: number }[];
+        }[];
+
+        const rows = res?.rows ?? [];
+        const total = res?.total[0]?.n ?? 0;
+        const customers = rows.length
+            ? await this.prisma.customer.findMany({ where: { id: { in: rows.map((r) => r._id.$oid) } } })
+            : [];
+        const byId = new Map(customers.map((c) => [c.id, c]));
+        const items = rows
+            .filter((r) => byId.has(r._id.$oid))
+            .map((r) => ({
+                ...byId.get(r._id.$oid)!,
+                bookingCount: r.bookingCount,
+                totalSpent: r.totalSpent,
+                lastBookingDate: r.lastBookingDate.$date,
+            }));
+        return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
     }
 
     //  FIND ONE
@@ -68,7 +118,7 @@ export class CustomerService {
     //  CREATE
     async create(dto: CreateCustomerDto, actorId?: string) {
         if (dto.userId) {
-            const exists = await this.prisma.customer.findUnique({
+            const exists = await this.prisma.customer.findFirst({
                 where: { userId: dto.userId }
             });
             if (exists) throw new BadRequestException('User already linked to another customer');
@@ -151,7 +201,7 @@ export class CustomerService {
     }
 
     async getByUserId(userId: string) {
-        return this.prisma.customer.findUnique({ where: { userId } });
+        return this.prisma.customer.findFirst({ where: { userId } });
     }
 
     //  UPGRADE MEMBERSHIP

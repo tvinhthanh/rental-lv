@@ -1,17 +1,25 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { RedisService } from '@/shared/redis/redis.service';
+import { documentReadyVehicleIds } from '@/common/utils/vehicle-document-checker';
 
 const CACHE_KEY = 'dashboard:stats';
-const CACHE_SECONDS = 60;
+const LOCK_KEY = 'dashboard:stats:refreshing';
+/** Numbers older than this are recomputed in the background; the old ones are served meanwhile. */
+const FRESH_SECONDS = 60;
+/** How long a computed result may still be served while a refresh runs (or after one failed). */
+const KEEP_SECONDS = 24 * 3600;
 const TZ = 'Asia/Ho_Chi_Minh';
-const REQUIRED_DOCS = ['REGISTRATION', 'INSURANCE'];
 
 /**
  * Admin dashboard numbers, computed in the database.
  * The page used to fetch the first 100 bookings/invoices and count them in the browser,
  * so every figure was wrong past 100 rows. Counts here use indexes (count command, COUNT_SCAN);
- * the result is cached for a minute because the page is opened often and the numbers move slowly.
+ * the result is cached because the page is opened often and the numbers move slowly.
+ *
+ * Stale-while-revalidate: with ~1M bookings and ~900k payments a full computation takes about a
+ * second, so after the first minute nobody waits for it. A stale result is returned at once and one
+ * request (guarded by a Redis lock) recomputes it in the background.
  */
 @Injectable()
 export class DashboardService {
@@ -20,15 +28,36 @@ export class DashboardService {
     constructor(private prisma: PrismaService, private redis: RedisService) { }
 
     async stats() {
+        let cached: { at: number; data: unknown } | null = null;
         try {
-            const cached = await this.redis.get(CACHE_KEY);
-            if (cached) return JSON.parse(cached);
+            const raw = await this.redis.get(CACHE_KEY);
+            if (raw) cached = JSON.parse(raw);
         } catch (err) {
             this.logger.warn(`cache read failed: ${(err as Error).message}`);
         }
-        const result = await this.compute();
-        this.redis.set(CACHE_KEY, JSON.stringify(result), CACHE_SECONDS).catch(() => undefined);
-        return result;
+        if (cached?.data) {
+            if (Date.now() - cached.at > FRESH_SECONDS * 1000) void this.refreshInBackground();
+            return cached.data;
+        }
+        return this.computeAndStore();
+    }
+
+    private async computeAndStore() {
+        const data = await this.compute();
+        this.redis.set(CACHE_KEY, JSON.stringify({ at: Date.now(), data }), KEEP_SECONDS).catch(() => undefined);
+        return data;
+    }
+
+    private async refreshInBackground() {
+        try {
+            // One refresh at a time across all backend instances; the lock expires if this process dies.
+            const got = await this.redis.getClient().set(LOCK_KEY, '1', 'EX', 30, 'NX');
+            if (got !== 'OK') return;
+            await this.computeAndStore();
+            await this.redis.del(LOCK_KEY);
+        } catch (err) {
+            this.logger.warn(`background refresh failed: ${(err as Error).message}`);
+        }
     }
 
     private async count(collection: string, query?: Record<string, unknown>) {
@@ -59,7 +88,7 @@ export class DashboardService {
             totalBookings, completed, pending, ongoing, confirmed,
             totalCustomers, totalEmployees,
             revenueRows, revenueByMonthRows, bookingsByMonthRows,
-            vehiclesByBranchStatus, employeesByBranch, branches, validDocs,
+            vehiclesByBranchStatus, employeesByBranch, branches, readyVehicleIds,
         ] = await Promise.all([
             this.count('Booking'),
             this.count('Booking', { status: 'COMPLETED' }),
@@ -68,8 +97,11 @@ export class DashboardService {
             this.count('Booking', { status: 'CONFIRMED' }),
             this.count('Customer'),
             this.count('Employee'),
-            // Net of refunds: refunds are stored as negative SUCCESS payments.
-            this.prisma.payment.aggregate({ where: { status: 'SUCCESS' }, _sum: { amount: true } }),
+            // Net of refunds: refunds are stored as negative SUCCESS payments. Raw pipeline so MongoDB can
+            // answer it from the (status, paidAt, amount) index without reading the documents.
+            this.prisma.payment.aggregateRaw({
+                pipeline: [{ $match: { status: 'SUCCESS' } }, { $group: { _id: null, total: { $sum: '$amount' } } }],
+            }),
             this.prisma.payment.aggregateRaw({
                 pipeline: [
                     { $match: { status: 'SUCCESS', paidAt: { $gte: { $date: since.toISOString() } } } },
@@ -85,10 +117,7 @@ export class DashboardService {
             this.prisma.vehicle.groupBy({ by: ['branchId', 'status'], _count: { _all: true } }),
             this.prisma.employee.groupBy({ by: ['branchId'], _count: { _all: true } }),
             this.prisma.branch.findMany({ select: { id: true, name: true, isActive: true }, orderBy: { name: 'asc' } }),
-            this.prisma.vehicleDocument.findMany({
-                where: { docType: { in: REQUIRED_DOCS }, OR: [{ expiresAt: null }, { expiresAt: { isSet: false } }, { expiresAt: { gte: now } }] },
-                select: { vehicleId: true, docType: true },
-            }),
+            documentReadyVehicleIds(this.prisma),
         ]);
 
         const revenueByMonthMap = new Map((revenueByMonthRows as unknown as { _id: string; revenue: number }[]).map((r) => [r._id, r.revenue]));
@@ -106,14 +135,7 @@ export class DashboardService {
         }
         const totalVehicles = Object.values(vehicleStatus).reduce((a, b) => a + b, 0);
 
-        // A vehicle is ready when it has every required document, none expired.
-        const docsByVehicle = new Map<string, Set<string>>();
-        for (const d of validDocs) {
-            const set = docsByVehicle.get(d.vehicleId) ?? new Set<string>();
-            set.add(d.docType);
-            docsByVehicle.set(d.vehicleId, set);
-        }
-        const vehiclesWithDocuments = [...docsByVehicle.values()].filter((s) => REQUIRED_DOCS.every((t) => s.has(t))).length;
+        const vehiclesWithDocuments = readyVehicleIds.length;
 
         const employeesPerBranch = new Map(employeesByBranch.map((e) => [e.branchId, e._count._all]));
 
@@ -123,7 +145,7 @@ export class DashboardService {
             completedBookings: completed,
             pendingBookings: pending,
             ongoingBookings: ongoing + confirmed,
-            revenue: revenueRows._sum.amount ?? 0,
+            revenue: (revenueRows as unknown as { total: number }[])[0]?.total ?? 0,
             totalVehicles,
             availableVehicles: vehicleStatus.AVAILABLE ?? 0,
             rentedVehicles: vehicleStatus.RENTED ?? 0,

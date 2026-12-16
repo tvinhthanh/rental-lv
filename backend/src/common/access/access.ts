@@ -22,7 +22,7 @@ export class AccessService {
 
     /** Customer id of the logged-in user, or null if they have no customer profile yet. */
     async customerIdOf(user: AuthUser): Promise<string | null> {
-        const c = await this.prisma.customer.findUnique({ where: { userId: user.id }, select: { id: true } });
+        const c = await this.prisma.customer.findFirst({ where: { userId: user.id }, select: { id: true } });
         return c?.id ?? null;
     }
 

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { employeeService } from "@/services/employee.service";
-import { bookingService } from "@/services/booking.service";
+import { customerService } from "@/services/customer.service";
 import CustomerCard from "./_components/CustomerCard";
+
+const PAGE_SIZE = 48;
 
 export default function EmployeeCustomersPage() {
     const { data: user, isLoading: userLoading } = useCurrentUser();
@@ -14,6 +16,9 @@ export default function EmployeeCustomersPage() {
     const [loadingEmployee, setLoadingEmployee] = useState(true);
     const [loadingCustomers, setLoadingCustomers] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [total, setTotal] = useState(0);
+    const [page, setPage] = useState(1);
+    const [loadingMore, setLoadingMore] = useState(false);
 
     // Load employee
     useEffect(() => {
@@ -39,58 +44,30 @@ export default function EmployeeCustomersPage() {
         loadEmployee();
     }, [user, userLoading]);
 
-    // Load customers (unique from bookings)
-    useEffect(() => {
-        if (!employee?.branchId) return;
-
-        async function loadCustomers() {
-            try {
-                setLoadingCustomers(true);
-
-                const res = await bookingService.getByBranch(employee.branchId, { limit: 500 });
-                const bookings = res?.items || res?.data?.items || [];
-
-                // Lấy unique khách hàng
-                const map = new Map();
-
-                bookings.forEach((b: any) => {
-                    if (b.customer) {
-                        const existing = map.get(b.customer.id);
-
-                        if (!existing) {
-                            map.set(b.customer.id, {
-                                ...b.customer,
-                                bookingCount: 1,
-                                lastBookingDate: b.createdAt,
-                                totalSpent: b.totalAmount || 0,
-                            });
-                        } else {
-                            existing.bookingCount++;
-                            existing.totalSpent = (existing.totalSpent || 0) + (b.totalAmount || 0);
-                            // update last booking date if newer
-                            if (new Date(b.createdAt) > new Date(existing.lastBookingDate)) {
-                                existing.lastBookingDate = b.createdAt;
-                            }
-                        }
-                    }
-                });
-
-                // Sort by last booking date (newest first)
-                const customersList = Array.from(map.values()).sort((a: any, b: any) => {
-                    return new Date(b.lastBookingDate).getTime() - new Date(a.lastBookingDate).getTime();
-                });
-
-                setCustomers(customersList);
-            } catch (err) {
-                console.error("Load customers failed:", err);
-                setError("Không thể tải danh sách khách hàng");
-            } finally {
-                setLoadingCustomers(false);
-            }
+    // Customers of this branch, grouped and paged on the server.
+    const loadCustomers = useCallback(async (branchId: string, nextPage: number) => {
+        try {
+            if (nextPage === 1) setLoadingCustomers(true);
+            else setLoadingMore(true);
+            setError(null);
+            const res: any = await customerService.getByBranch(branchId, { page: nextPage, limit: PAGE_SIZE });
+            const data = res?.data ?? res;
+            const items = data?.items ?? [];
+            setCustomers((prev) => (nextPage === 1 ? items : [...prev, ...items]));
+            setTotal(data?.total ?? items.length);
+            setPage(nextPage);
+        } catch (err) {
+            console.error("Load customers failed:", err);
+            setError("Không thể tải danh sách khách hàng");
+        } finally {
+            setLoadingCustomers(false);
+            setLoadingMore(false);
         }
+    }, []);
 
-        loadCustomers();
-    }, [employee?.branchId]);
+    useEffect(() => {
+        if (employee?.branchId) loadCustomers(employee.branchId, 1);
+    }, [employee?.branchId, loadCustomers]);
 
     // Guards
     if (userLoading || loadingEmployee) {
@@ -141,8 +118,8 @@ export default function EmployeeCustomersPage() {
 
                     <div className="rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2 text-right">
                         <p className="text-xs uppercase text-slate-500">Tổng khách hàng</p>
-                        <p className="text-lg font-semibold text-purple-400">
-                            {customers.length}
+                        <p className="text-lg font-semibold tabular-nums text-purple-400">
+                            {total.toLocaleString("vi-VN")}
                         </p>
                     </div>
                 </div>
@@ -173,6 +150,19 @@ export default function EmployeeCustomersPage() {
                                 }}
                             />
                         ))}
+                    </div>
+                )}
+
+                {!loadingCustomers && customers.length < total && (
+                    <div className="mt-6 flex justify-center">
+                        <button
+                            type="button"
+                            onClick={() => loadCustomers(employee.branchId, page + 1)}
+                            disabled={loadingMore}
+                            className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:border-slate-500 hover:bg-slate-800 disabled:opacity-50"
+                        >
+                            {loadingMore ? "Đang tải..." : `Xem thêm (${(total - customers.length).toLocaleString("vi-VN")} khách)`}
+                        </button>
                     </div>
                 )}
             </div>

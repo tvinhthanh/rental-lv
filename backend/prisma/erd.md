@@ -108,6 +108,7 @@ erDiagram
     String z_id "🗝️"
     String name 
     String description "❓"
+    String imageUrl "❓"
     String currency 
     Float dailyRate 
     Float hourlyRate "❓"
@@ -579,7 +580,25 @@ erDiagram
     DateTime updatedAt 
     }
   
-    "Customer" |o--|o "User" : "user"
+
+  "Lead" {
+    String z_id "🗝️"
+    String fullName 
+    String phone 
+    String email "❓"
+    String note "❓"
+    DateTime preferredDate "❓"
+    String source 
+    String status 
+    Int contactAttempts 
+    String contactNote "❓"
+    DateTime contactedAt "❓"
+    String handledById "❓"
+    DateTime createdAt 
+    DateTime updatedAt 
+    }
+  
+    "Customer" }o--|o "User" : "user"
     "Employee" |o--|o "User" : "user"
     "Employee" }o--|o "Branch" : "branch"
     "Vehicle" }o--|o "PriceList" : "priceList"
@@ -622,4 +641,7 @@ erDiagram
     "PricingRule" }o--|o "VehicleCategory" : "category"
     "PricingRule" }o--|o "Vehicle" : "vehicle"
     "MembershipOrder" }o--|| "Customer" : "customer"
+    "Lead" }o--|o "Vehicle" : "vehicle"
+    "Lead" }o--|o "Branch" : "branch"
+    "Lead" }o--|o "Customer" : "customer"
 ```

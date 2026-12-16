@@ -83,15 +83,51 @@ khi nhiều dữ liệu. Đã đối chiếu với số đếm trực tiếp tro
 
 Kết quả thô: `results/1m-search-dashboard.json`.
 
-## Phát hiện chưa sửa
+## Đợt 3: các lỗi phát hiện trong lúc đo
 
-- **`Customer.userId` là unique nhưng không sparse**: cả hệ thống chỉ chứa được **một** khách không có tài khoản
-  (`userId = null`). Khách thứ hai tạo tại quầy không tài khoản sẽ lỗi E11000. Cần index partial/sparse
-  (Prisma chưa hỗ trợ trực tiếp cho MongoDB; tạo tay hoặc bắt buộc mỗi khách có User).
-- **Trang khách hàng của nhân viên** suy ra danh sách khách từ booking của chi nhánh; giờ dựa trên 500 booking mới nhất.
-  Nên dùng endpoint khách hàng lọc theo chi nhánh.
-- `GET /bookings/cars/:id` với id không hợp lệ trả 500 thay vì 400.
-- Danh sách xe công khai lọc "đủ giấy tờ" **sau** khi phân trang, nên trang có thể thiếu xe và `total` không đúng.
+- **Khách không có tài khoản.** `Customer.userId` từng là unique nhưng không sparse: MongoDB coi mọi khách chưa có
+  tài khoản là `userId = null`, nên cả hệ thống chỉ lưu được một khách vãng lai hay một khách để lại thông tin.
+  Prisma 5 không hỗ trợ index partial, còn `db push` xoá index tạo tay. Vì vậy quan hệ User–Customer đổi thành
+  1-nhiều trong schema (`User.customers`), `userId` chỉ còn index thường, và quy tắc "mỗi tài khoản tối đa một hồ sơ"
+  được kiểm tra trong `CustomerService.create`. Đã thử tạo nhiều khách không tài khoản trên DB dev và DB 1 triệu: đều 201.
+- **Danh sách xe công khai.** Lọc "đủ giấy tờ" giờ nằm trong truy vấn, trước khi phân trang, nên `total` và số trang đúng.
+  Thêm, sửa, xoá giấy tờ xe sẽ xoá cache danh sách xe. Dashboard dùng chung hàm này.
+- **Trang khách hàng của nhân viên.** Endpoint mới `GET /customers/branch/:branchId` gom booking theo khách trong DB
+  (số đơn, tổng chi, lần đặt gần nhất) và có phân trang. Trên 1 triệu booking: 21.411 khách của một chi nhánh, 192 ms
+  mỗi trang, khớp số đếm trực tiếp. Trang nhân viên hiển thị tổng thật và có nút "Xem thêm".
+- **Id sai định dạng** (`/vehicles/abc`…) trả 400 thay vì 500 ở mọi endpoint (lỗi Prisma P2023 được xử lý trong
+  bộ lọc lỗi dùng chung).
+
+## Đợt 4: dữ liệu thực tế
+
+`seed-1m.js` được viết lại để dữ liệu giống một công ty cho thuê xe thật, thay cho dữ liệu ngẫu nhiên đều:
+
+| Bảng | Số lượng | Đặc điểm |
+|---|---|---|
+| Branch | 50 | thành phố thật (tên tỉnh sau sáp nhập 2025), tọa độ, số máy bàn theo mã vùng |
+| Vehicle | 4.790 | 34 mẫu xe phổ biến ở VN, đời xe đúng năm mẫu xe được bán, biển số theo tỉnh (bán tải seri C) |
+| Customer / User | 200.000 / 141.071 | họ tên theo tỷ lệ họ phổ biến, đầu số nhà mạng, CCCD, ~30% khách vãng lai không tài khoản |
+| Booking | 994.742 | mỗi xe một lịch, không chồng lịch; Tết, 30/4, 2/9, hè đông; thứ Sáu đông nhất; giá theo bảng giá, ngày lễ/cuối tuần |
+| Invoice / Payment | 865.290 / 873.134 | mỗi đơn hoàn thành có hóa đơn, ~10% có phụ phí, thanh toán Stripe/tiền mặt, ~2% thẻ bị từ chối lần đầu |
+
+Kiểm tra: 0 lượt chồng lịch trên 55.883 booking của 300 xe ngẫu nhiên; khách theo phân bố lũy thừa
+(28.819 khách đặt 1 lần, 103 khách doanh nghiệp đặt trên 200 lần); doanh thu tăng theo đội xe
+(2023: 477 tỷ, 2026: 1.098 tỷ). Seed mất 8 phút 12 giây.
+
+Kết quả đo (`results/realistic-1m.json`) gần như giống dữ liệu cũ, trừ hai chỗ dữ liệu thật làm lộ ra:
+
+- **Tìm khách "nguyen": 297 ms → 1.768 ms.** 38% người Việt họ Nguyễn, nên từ khóa khớp ~76.000 khách
+  thay vì ~10% như dữ liệu ngẫu nhiên; truy vấn đếm và sắp xếp toàn bộ số khớp trước khi lấy 20 dòng.
+- **Dashboard lần đầu: 245 ms → 7.858 ms.** Dữ liệu cũ gần như không có Payment; giờ có 873.000 thanh toán,
+  và cache chỉ giữ 60 giây, nên cứ mỗi phút một người quản trị phải chờ gần 8 giây.
+
+Đã sửa (`results/realistic-1m-fixed.json`):
+
+| Truy vấn | Trước | Sau | Cách sửa |
+|---|---|---|---|
+| Tìm khách "nguyen" | 1.768 ms | 86 ms | Tách `$facet` thành 2 truy vấn song song: lấy trang (planner đi theo index `createdAt` và dừng sau 20 dòng, 2 ms) và đếm (chỉ đọc index, ~50 ms). `$facet` buộc Mongo nạp và sắp xếp cả 78.880 kết quả. |
+| Dashboard lần đầu | 7.858 ms | 783 ms | Index `Payment(status, paidAt, amount)` để tổng doanh thu đọc thẳng trên index (2,9 s → 0,55 s); thay `prisma.payment.aggregate` bằng pipeline thô để dùng được index đó. |
+| Dashboard các lần sau | chờ lại mỗi 60 s | 13–22 ms | Stale-while-revalidate: kết quả cũ hơn 60 s vẫn được trả ngay, một request (khóa Redis `SET NX`) tính lại ở nền. Chỉ lần đầu sau khi khởi động mới phải chờ. |
 
 ## Chạy lại
 

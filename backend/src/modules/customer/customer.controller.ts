@@ -19,6 +19,13 @@ export class CustomerController {
         return this.service.findAll(query);
     }
 
+    /** Customers who booked at this branch, newest booking first, with booking count and spend there. */
+    @Get('branch/:branchId')
+    @Staff()
+    byBranch(@Param('branchId') branchId: string, @Query('page') page?: string, @Query('limit') limit?: string) {
+        return this.service.findByBranch(branchId, { page, limit });
+    }
+
     @Get('user/:userId')
     getByUserId(@Param('userId') userId: string, @CurrentUser() user: AuthUser) {
         this.access.assertSelfOrStaff(user, userId);

@@ -21,17 +21,20 @@ async function get(path) {
   return { ms: performance.now() - t, status: res.status, bytes: body.length, body };
 }
 
-// Ids from the generated data (LT- prefix), so they hit real fan-out.
+// Ids from the generated data, so filters hit real fan-out. The newest booking belongs to an active car
+// and usually to a repeat customer (seed-1m.js picks customers with a power law).
 const first = async (p) => JSON.parse((await get(p)).body);
-const someBooking = (await first('/bookings?limit=1&search=LT-0500000')).items?.[0];
-if (!someBooking) throw new Error('No LT- bookings found. Run seed-1m.js against this backend\'s database first.');
-const { customerId, vehicleId, branchId } = someBooking;
+const total = (await first('/bookings?limit=1')).total ?? 0;
+if (total < 100000) throw new Error('Too few bookings. Run seed-1m.js against this backend\'s database first.');
+const someBooking = (await first('/bookings?limit=1&status=COMPLETED')).items?.[0];
+const { customerId, vehicleId, branchId, bookingCode } = someBooking;
+const codePrefix = bookingCode.slice(0, 7); // e.g. BKG-3F2
 
 const scenarios = [
   ['bookings.page1', '/bookings?limit=20'],
   ['bookings.page2500 (deep skip)', '/bookings?limit=20&page=2500'],
   ['bookings.status=PENDING', '/bookings?limit=20&status=PENDING'],
-  ['bookings.search code', '/bookings?limit=20&search=LT-0999'],
+  ['bookings.search code', `/bookings?limit=20&search=${codePrefix}`],
   ['bookings.byCustomer', `/bookings?limit=20&customerId=${customerId}`],
   ['bookings.byVehicle', `/bookings?limit=20&vehicleId=${vehicleId}`],
   ['bookings.byBranch filter', `/bookings?limit=20&branchId=${branchId}`],
@@ -39,11 +42,11 @@ const scenarios = [
   ['bookings.availability (car)', `/bookings/cars/${vehicleId}`],
   ['customers.page1', '/customers?limit=20'],
   ['customers.search name', '/customers?limit=20&search=Minh%20Nam'],
-  ['customers.search phone', '/customers?limit=20&search=0910500'],
+  ['customers.search phone', '/customers?limit=20&search=0987654'],
   ['customers.search "nguyen"', '/customers?limit=20&search=nguyen'],
   ['customers.search "Trần Linh"', '/customers?limit=20&search=Tr%E1%BA%A7n%20Linh'],
-  ['customers.search phone prefix', '/customers?limit=20&search=0910050'],
-  ['customers.search email', '/customers?limit=20&search=lt.customer777'],
+  ['customers.search phone prefix', '/customers?limit=20&search=0912'],
+  ['customers.search email', '/customers?limit=20&search=linh.nguyen'],
   // First call computes (max), the rest come from the 60 s Redis cache (p50).
   ['dashboard.stats', '/dashboard/stats'],
   ['vehicles.list', '/vehicles?limit=20'],

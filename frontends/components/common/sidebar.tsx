@@ -11,7 +11,7 @@ import {
     LayoutDashboard, Users, CalendarDays, Car, MapPin, Tags, FileText, 
     CreditCard, ShieldAlert, AlertTriangle, UserCheck, Megaphone, Award, 
     Sliders, History, Wrench, Key, ClipboardCheck, BookOpen, Percent, 
-    Star, Tag, UsersRound, HelpCircle, LogOut, Menu, X, ChevronDown, ChevronRight
+    Star, Tag, UsersRound, HelpCircle, LogOut, Menu, X, ChevronDown, ChevronRight, PhoneCall
 } from "lucide-react";
 
 // Map labels to Lucide Icons for high-fidelity appearance
@@ -29,6 +29,7 @@ const getIcon = (label: string) => {
         case "Phụ phí": return AlertTriangle;
         case "Người dùng": return Users;
         case "Khách hàng": return UserCheck;
+        case "Yêu cầu tư vấn": return PhoneCall;
         case "Mẫu thông báo": return Megaphone;
         case "Phân khúc khách hàng": return UsersRound;
         case "Chiến dịch marketing": return Megaphone;

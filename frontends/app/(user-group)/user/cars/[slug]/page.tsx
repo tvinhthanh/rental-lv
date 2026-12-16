@@ -13,6 +13,7 @@ import { documentService } from "@/services/document.service";
 import { useFormatVND } from "@/hooks/useFormatVND";
 import { useCustomer } from "@/hooks/useCustomer";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
+import LeadForm from "@/components/lead/LeadForm";
 import { toWebP, getImageLoading } from "@/lib/image-utils";
 import BookingWizard from "@/components/booking/BookingWizard";
 
@@ -270,6 +271,10 @@ export default function CarDetailPage() {
                                             ? "Thuê ngay"
                                             : "Vui lòng tạo hồ sơ"}
                             </button>
+                        )}
+                        {/* Visitors without an account can ask to be called back instead of signing up first. */}
+                        {!user && (
+                            <LeadForm vehicleId={vehicle.id} vehicleName={vehicle.name} title="Chưa muốn đăng ký? Để lại số" className="mt-6" />
                         )}
                     </div>
                 </div>

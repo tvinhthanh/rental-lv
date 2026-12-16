@@ -47,6 +47,7 @@ export const ROLE_MENU_SIDEBAR: Record<string, (MenuItem | string)[]> = {
                 { label: "Người dùng", href: "/admin/users" },
                 { label: "Nhân viên", href: "/admin/employees" },
                 { label: "Khách hàng", href: "/admin/customers" },
+                { label: "Yêu cầu tư vấn", href: "/admin/leads" },
                 { label: "Đối tác", href: "/admin/partners" },
             ]
         },
@@ -90,6 +91,7 @@ export const ROLE_MENU_SIDEBAR: Record<string, (MenuItem | string)[]> = {
     ],
 
     EMPLOYEE: [
+        { label: "Yêu cầu tư vấn", href: "/employee/leads" },
         { label: "Xe", href: "/employee/vehicles" },
         { label: "Bảo dưỡng", href: "/employee/maintenance" },
         { label: "Giao xe", href: "/employee/handover" },

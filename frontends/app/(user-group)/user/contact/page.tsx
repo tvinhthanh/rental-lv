@@ -1,6 +1,7 @@
 "use client";
 
 import { useSettings } from "@/contexts/SettingsContext";
+import LeadForm from "@/components/lead/LeadForm";
 
 export default function ContactPage() {
     const { settings, loading } = useSettings();
@@ -25,6 +26,7 @@ export default function ContactPage() {
                     className="prose prose-invert max-w-none text-gray-200"
                     dangerouslySetInnerHTML={{ __html: content }}
                 />
+                <LeadForm title="Cần tư vấn thuê xe? Để lại số" className="mt-10" />
             </div>
         </div>
     );

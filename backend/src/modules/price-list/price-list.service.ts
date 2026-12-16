@@ -63,6 +63,7 @@ export class PriceListService {
             data: {
                 name: dto.name,
                 description: dto.description,
+                imageUrl: dto.imageUrl,
                 currency: dto.currency ?? 'VND',
                 dailyRate: dto.dailyRate,
                 hourlyRate: dto.hourlyRate,

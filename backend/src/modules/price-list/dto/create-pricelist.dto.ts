@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
+import { MaxLength, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreatePriceListDto {
     @IsNotEmpty()
@@ -8,6 +8,12 @@ export class CreatePriceListDto {
     @IsOptional()
     @IsString()
     description?: string;
+
+    /** Car photo for the home page card (upload URL or a vehicle photo) */
+    @IsOptional()
+    @IsString()
+    @MaxLength(1000)
+    imageUrl?: string;
 
     @IsOptional()
     @IsString()

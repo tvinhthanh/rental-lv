@@ -1,233 +1,188 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import useEmblaCarousel from "embla-carousel-react";
+import { ArrowRight, Car } from "lucide-react";
 import { priceListService } from "@/services/price-list.service";
 import { useFormatVND } from "@/hooks/useFormatVND";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+
+type PriceList = {
+    id: string;
+    name: string;
+    description?: string | null;
+    imageUrl?: string | null;
+    dailyRate: number;
+    hourlyRate?: number | null;
+    weekendRate?: number | null;
+    isActive?: boolean;
+};
+
+const shortName = (name: string) => name.replace(/^Bảng giá\s+/i, "");
 
 export default function PricingSection() {
-    const [packages, setPackages] = useState<any[]>([]);
+    const [packages, setPackages] = useState<PriceList[]>([]);
     const [loading, setLoading] = useState(true);
-    const [currentIndex, setCurrentIndex] = useState(0);
     const { formatVND } = useFormatVND();
+    const [emblaRef, embla] = useEmblaCarousel({ align: "start", containScroll: "trimSnaps" });
+    const [snaps, setSnaps] = useState<number[]>([]);
+    const [selected, setSelected] = useState(0);
 
-    async function load() {
-        try {
-            setLoading(true);
-
-            const data = await priceListService.getAll();
-            const arr = data?.items ?? [];
-
-            setPackages(
-                arr.map((p: any) => ({
-                    id: p.id,
-                    title: p.name ?? "Gói thuê",
-                    price: p.dailyRate
-                        ? `${formatVND(p.dailyRate)} / ngày`
-                        : "—",
-                    description: p.description ?? "",
-                    raw: p
-                }))
-            );
-        } catch (err) {
-            console.error("Failed to load price lists:", err);
-        } finally {
-            setLoading(false);
-        }
-    }
+    const sync = useCallback(() => {
+        if (!embla) return;
+        setSnaps(embla.scrollSnapList());
+        setSelected(embla.selectedScrollSnap());
+    }, [embla]);
 
     useEffect(() => {
-        load();
+        if (!embla) return;
+        sync();
+        embla.on("select", sync).on("reInit", sync);
+        return () => {
+            embla.off("select", sync).off("reInit", sync);
+        };
+    }, [embla, sync]);
+
+    useEffect(() => {
+        let cancelled = false;
+        priceListService
+            .getAll()
+            .then((data: any) => {
+                if (cancelled) return;
+                const arr: PriceList[] = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
+                // Cheapest first, so the deck reads as a price ladder.
+                setPackages(arr.filter((p) => p.isActive !== false).sort((a, b) => a.dailyRate - b.dailyRate));
+            })
+            .catch((err) => console.error("Failed to load price lists:", err))
+            .finally(() => !cancelled && setLoading(false));
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
-    const next = () => {
-        setCurrentIndex((prev) => (prev + 1) % packages.length);
-    };
-
-    const prev = () => {
-        setCurrentIndex((prev) => (prev - 1 + packages.length) % packages.length);
-    };
-
-    if (loading) {
-        return (
-            <div className="text-center text-gray-200 py-10 bg-[#0b1424]">
-                Đang tải gói thuê...
-            </div>
-        );
-    }
-
-    if (packages.length === 0) {
-        return (
-            <section className="py-16 relative overflow-hidden">
-                <div className="absolute inset-0 bg-linear-to-br from-[#0b1424] via-[#0c1f36] to-[#0b1424]" />
-                <div className="max-w-6xl mx-auto relative px-4">
-                    <p className="text-center text-blue-100">
-                        Hiện chưa có gói thuê nào.
-                    </p>
-                </div>
-            </section>
-        );
-    }
+    if (!loading && packages.length === 0) return null;
 
     return (
-        <section className="py-16 relative overflow-hidden">
-            <div className="absolute inset-0 bg-linear-to-br from-[#0b1424] via-[#0c1f36] to-[#0b1424]" />
-            <div className="max-w-5xl mx-auto relative px-4 md:px-8">
-                <div className="text-center mb-12">
-                    <p className="text-sm uppercase tracking-[0.2em] text-blue-200">Bảng giá & ưu đãi</p>
-                    <h2 className="text-3xl md:text-4xl font-bold bg-linear-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent">Chọn gói thuê phù hợp</h2>
-                </div>
-
-                {/* VIP Card Stack Container */}
-                <div className="relative h-[500px] md:h-[550px] flex items-center justify-center perspective-1000 w-full">
-                    {/* Navigation buttons */}
-                    {packages.length > 1 && (
-                        <>
-                            <button
-                                onClick={prev}
-                                className="absolute left-0 md:left-4 top-1/2 -translate-y-1/2 z-30 h-14 w-14 rounded-full border-2 border-white/40 bg-white/10 backdrop-blur-lg text-white hover:border-white hover:bg-white/20 transition-all flex items-center justify-center shadow-xl"
-                                aria-label="Gói trước"
-                            >
-                                <ChevronLeft className="w-7 h-7" />
-                            </button>
-                            <button
-                                onClick={next}
-                                className="absolute right-0 md:right-4 top-1/2 -translate-y-1/2 z-30 h-14 w-14 rounded-full border-2 border-white/40 bg-white/10 backdrop-blur-lg text-white hover:border-white hover:bg-white/20 transition-all flex items-center justify-center shadow-xl"
-                                aria-label="Gói tiếp theo"
-                            >
-                                <ChevronRight className="w-7 h-7" />
-                            </button>
-                        </>
-                    )}
-
-                    {/* Stacked Cards */}
-                    <div className="relative w-full max-w-2xl mx-auto h-full flex items-center justify-center">
-                        {packages.map((pkg, idx) => {
-                            // Calculate circular offset for smooth infinite loop
-                            let offset = idx - currentIndex;
-
-                            // Handle wrap-around for circular motion
-                            if (offset > packages.length / 2) {
-                                offset = offset - packages.length;
-                            } else if (offset < -packages.length / 2) {
-                                offset = offset + packages.length;
-                            }
-
-                            const absOffset = Math.abs(offset);
-                            const isActive = offset === 0;
-
-                            // Calculate transform based on position
-                            let transform = "";
-                            let scale = 1;
-                            let opacity = 1;
-                            const zIndex = packages.length - absOffset;
-
-                            if (offset < 0) {
-                                // Card to the left
-                                transform = `translateX(${-280 + offset * 40}px) translateZ(${-absOffset * 50}px) rotateY(${offset * 15}deg)`;
-                                scale = 1 - absOffset * 0.15;
-                                opacity = 1 - absOffset * 0.4;
-                            } else if (offset > 0) {
-                                // Card to the right
-                                transform = `translateX(${280 + offset * 40}px) translateZ(${-absOffset * 50}px) rotateY(${offset * 15}deg)`;
-                                scale = 1 - absOffset * 0.15;
-                                opacity = 1 - absOffset * 0.4;
-                            } else {
-                                // Active card (center)
-                                transform = "translateX(0) translateZ(0) rotateY(0deg)";
-                                scale = 1;
-                                opacity = 1;
-                            }
-
-                            // Clamp values
-                            scale = Math.max(0.7, scale);
-                            opacity = Math.max(0.3, opacity);
-
-                            return (
-                                <div
-                                    key={pkg.id}
-                                    className="absolute w-full max-w-lg transition-all duration-500 ease-out cursor-pointer"
-                                    style={{
-                                        transform: `perspective(1000px) ${transform} scale(${scale})`,
-                                        opacity: opacity,
-                                        zIndex: zIndex,
-                                        transformStyle: "preserve-3d",
-                                    }}
-                                    onClick={() => setCurrentIndex(idx)}
-                                >
-                                    <div className={`border-2 rounded-3xl p-6 md:p-8 shadow-2xl backdrop-blur-lg relative overflow-hidden h-[350px] md:h-[400px] transition-all duration-500 ${isActive
-                                        ? "border-cyan-400/60 bg-linear-to-br from-white/15 to-white/5 shadow-cyan-500/20"
-                                        : "border-white/20 bg-white/5"
-                                        }`}>
-                                        {/* Glow effect for active card */}
-                                        {isActive && (
-                                            <div className="absolute inset-0 bg-linear-to-br from-cyan-500/10 via-transparent to-indigo-500/10 rounded-3xl pointer-events-none" />
-                                        )}
-
-                                        {/* Badge */}
-                                        {idx === 0 && (
-                                            <span className="absolute top-4 right-4 text-xs bg-linear-to-r from-blue-600 to-cyan-500 text-white px-4 py-1.5 rounded-full font-semibold shadow-lg z-10">
-                                                Khuyến nghị
-                                            </span>
-                                        )}
-
-                                        <div className="relative z-10 h-full flex flex-col">
-                                            <h3 className={`text-2xl md:text-3xl font-bold mb-3 transition-all duration-500 ${isActive
-                                                ? "bg-linear-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent"
-                                                : "text-white/70"
-                                                }`}>
-                                                {pkg.title}
-                                            </h3>
-
-                                            <div className="mb-4">
-                                                <p className={`text-3xl md:text-4xl font-bold mb-2 transition-all duration-500 ${isActive ? "text-cyan-300" : "text-blue-200/70"
-                                                    }`}>
-                                                    {pkg.price}
-                                                </p>
-                                            </div>
-
-                                            <p className={`text-blue-100 mb-6 text-sm md:text-base flex-1 transition-all duration-500 ${isActive ? "opacity-100" : "opacity-70"
-                                                }`}>
-                                                {pkg.description || "Gói tiêu chuẩn bao gồm bảo hiểm cơ bản và hỗ trợ 24/7."}
-                                            </p>
-
-                                            <button className={`w-full py-3.5 font-bold rounded-xl shadow-lg transition-all duration-500 ${isActive
-                                                ? "bg-linear-to-r from-indigo-600 to-cyan-500 text-white hover:scale-105 hover:shadow-cyan-500/50"
-                                                : "bg-white/20 text-white/70 hover:bg-white/30"
-                                                }`}>
-                                                Đặt gói này
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            );
-                        })}
+        <section className="py-16">
+            <div className="mx-auto max-w-6xl px-4">
+                <div className="mb-8 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+                    <div>
+                        <h2 className="text-3xl font-bold text-slate-50">Giá thuê theo loại xe</h2>
+                        <p className="mt-2 max-w-xl text-slate-400">
+                            Giá đã gồm bảo hiểm cơ bản và hỗ trợ 24/7. Chọn một gói để xem các xe đang áp dụng giá đó.
+                        </p>
                     </div>
+                    <Link href="/user/cars" className="text-sm font-medium text-cyan-300 hover:underline">
+                        Xem tất cả xe
+                    </Link>
                 </div>
 
-                {/* Dots indicator - Below cards */}
-                {packages.length > 1 && (
-                    <div className="flex justify-center gap-2 mt-12">
-                        {packages.map((_, idx) => (
-                            <button
-                                key={idx}
-                                onClick={() => setCurrentIndex(idx)}
-                                className={`p-0 border-0 rounded-full transition-all duration-300 ${idx === currentIndex
-                                    ? "w-10 h-3 bg-linear-to-r from-indigo-400 to-cyan-400"
-                                    : "w-3 h-3 bg-white/40 hover:bg-white/60"
-                                    }`}
-                                aria-label={`Đi tới gói ${idx + 1}`}
-                            />
+                {loading ? (
+                    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                        {[0, 1, 2, 3].map((i) => (
+                            <div key={i} className="aspect-[5/7] animate-pulse rounded-2xl border border-slate-800 bg-slate-900" />
                         ))}
+                    </div>
+                ) : (
+                    <>
+                        {/* py/px give the hover lift and tilt room inside the clipped viewport */}
+                        <div ref={emblaRef} className="-mx-2 overflow-hidden px-2 py-3">
+                            <ul className="-ml-4 flex touch-pan-y">
+                                {packages.map((p) => (
+                                    <li key={p.id} className="min-w-0 shrink-0 grow-0 basis-[72%] pl-4 sm:basis-1/2 md:basis-1/3 lg:basis-1/4">
+                                        <PlayingCard
+                                            pkg={p}
+                                            title={shortName(p.name)}
+                                            formatVND={formatVND}
+                                        />
+                                    </li>
+                                ))}
+                            </ul>
+                        </div>
+
+                        {snaps.length > 1 && (
+                            <div className="mt-6 flex justify-center gap-2" role="tablist" aria-label="Chuyển trang bảng giá">
+                                {snaps.map((_, i) => (
+                                    <button
+                                        key={i}
+                                        type="button"
+                                        role="tab"
+                                        aria-selected={i === selected}
+                                        aria-label={`Trang ${i + 1}`}
+                                        onClick={() => embla?.scrollTo(i)}
+                                        className={`h-2.5 rounded-full border-0 p-0 transition-all ${
+                                            i === selected ? "w-7 bg-cyan-500" : "w-2.5 bg-slate-600 hover:bg-slate-500"
+                                        }`}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+        </section>
+    );
+}
+
+function PlayingCard({
+    pkg,
+    title,
+    formatVND,
+}: {
+    pkg: PriceList;
+    title: string;
+    formatVND: (n: number) => string;
+}) {
+    return (
+        <article className="group relative flex aspect-[5/7] flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 transition-transform duration-300 hover:-translate-y-2 hover:-rotate-1 hover:border-cyan-600">
+            <div className="relative h-[42%] shrink-0 bg-slate-800">
+                {pkg.imageUrl ? (
+                    <img
+                        src={pkg.imageUrl}
+                        alt={`Xe thuộc gói ${title}`}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        loading="lazy"
+                        decoding="async"
+                    />
+                ) : (
+                    <div className="grid h-full place-items-center text-slate-600">
+                        <Car className="h-12 w-12" aria-hidden />
                     </div>
                 )}
             </div>
 
-            <style jsx global>{`
-                .perspective-1000 {
-                    perspective: 1000px;
-                }
-            `}</style>
-        </section>
+            <div className="flex flex-1 flex-col p-4">
+                <div className="flex flex-1 flex-col items-center justify-center text-center">
+                    <h3 className="text-base font-semibold text-slate-200">{title}</h3>
+                    <p className="mt-1 text-2xl font-bold tabular-nums text-slate-50">{formatVND(pkg.dailyRate)}</p>
+                    <p className="text-sm text-slate-400">mỗi ngày</p>
+
+                    {(pkg.weekendRate || pkg.hourlyRate) && (
+                        <dl className="mt-3 w-full space-y-0.5 border-t border-slate-800 pt-2 text-xs text-slate-400">
+                            {pkg.weekendRate ? (
+                                <div className="flex justify-between">
+                                    <dt>Cuối tuần</dt>
+                                    <dd className="tabular-nums text-slate-300">{formatVND(pkg.weekendRate)}</dd>
+                                </div>
+                            ) : null}
+                            {pkg.hourlyRate ? (
+                                <div className="flex justify-between">
+                                    <dt>Theo giờ</dt>
+                                    <dd className="tabular-nums text-slate-300">{formatVND(pkg.hourlyRate)}</dd>
+                                </div>
+                            ) : null}
+                        </dl>
+                    )}
+                </div>
+
+                <Link
+                    href={`/user/cars?priceListId=${pkg.id}&status=AVAILABLE`}
+                    className="mt-3 inline-flex items-center justify-center gap-2 rounded-lg bg-cyan-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-cyan-500"
+                >
+                    Chọn xe ngay
+                    <ArrowRight className="h-4 w-4" aria-hidden />
+                </Link>
+            </div>
+        </article>
     );
 }

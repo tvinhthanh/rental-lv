@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { branchService } from "@/services/branch.service";
 import { vehicleService } from "@/services/vehicle.service";
-import { MapPin, Search } from "lucide-react";
+import { Search } from "lucide-react";
 
 export default function QuickBooking() {
     const router = useRouter();
@@ -41,42 +41,32 @@ export default function QuickBooking() {
     };
 
     return (
-        <section className="max-w-6xl mx-auto -mt-24 px-4 relative z-[9999]">
-            <div className="rounded-2xl bg-white/10 border border-white/10 backdrop-blur shadow-xl p-4 flex flex-col gap-3 md:grid md:grid-cols-4">
-                <div className="col-span-1">
-                    <p className="text-xs uppercase tracking-[0.2em] text-blue-200">Đặt xe nhanh</p>
-                    <h3 className="text-lg font-bold">Chọn xe trong 60 giây</h3>
-                    <p className="text-blue-100 text-xs mt-1">Lọc theo chi nhánh và từ khóa (tên xe/biển số).</p>
-                </div>
-                <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-3 gap-2 md:col-span-3">
-                    <div className="flex items-center bg-white text-slate-900 rounded-lg px-3 py-1.5 shadow-inner">
-                        <Search className="w-4 h-4 text-slate-500" />
+        <section className="relative z-20 mx-auto -mt-16 max-w-6xl px-4 md:-mt-20">
+            {/* Solid surface: half of it sits on the hero photo and half on the page, so it must not be translucent. */}
+            <div className="rounded-2xl border border-slate-700 bg-slate-900 p-4 md:p-5">
+                <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-3 md:grid-cols-[1.2fr_1fr_auto] md:items-end">
+                    <label className="flex flex-col gap-1.5">
+                        <span className="text-sm font-medium text-slate-300">Bạn muốn thuê xe gì?</span>
                         <input
-                            className="flex-1 px-2 py-1 outline-none text-sm"
-                            placeholder="Tìm xe, biển số, mẫu xe..."
+                            type="search"
+                            className="w-full"
+                            placeholder="Tên xe, mẫu xe hoặc biển số"
                             value={keyword}
                             onChange={(e) => setKeyword(e.target.value)}
                         />
-                    </div>
-                    <div className="flex items-center bg-white text-slate-900 rounded-lg px-3 py-1.5 shadow-inner">
-                        <MapPin className="w-4 h-4 text-slate-500" />
-                        <select
-                            className="flex-1 px-2 py-1 outline-none bg-transparent text-sm"
-                            value={branchId}
-                            onChange={(e) => setBranchId(e.target.value)}
-                        >
+                    </label>
+                    <label className="flex flex-col gap-1.5">
+                        <span className="text-sm font-medium text-slate-300">Nhận xe tại</span>
+                        <select className="w-full" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
                             <option value="">Tất cả chi nhánh</option>
                             {branches.map((b) => (
                                 <option key={b.id} value={b.id}>{b.name}</option>
                             ))}
                         </select>
-                    </div>
-                    <button
-                        type="submit"
-                        className="w-full bg-gradient-to-r from-indigo-600 to-cyan-500 hover:scale-[1.02] active:scale-[0.98] transition text-white font-semibold rounded-lg py-2.5 text-sm shadow-lg shadow-cyan-500/20"
-                        disabled={loading}
-                    >
-                        {loading ? "Đang tải..." : "Tìm xe ngay"}
+                    </label>
+                    <button type="submit" className="h-[2.6rem] w-full whitespace-nowrap md:w-auto" disabled={loading}>
+                        <Search className="h-4 w-4" aria-hidden />
+                        {loading ? "Đang tải..." : "Tìm xe trống"}
                     </button>
                 </form>
             </div>

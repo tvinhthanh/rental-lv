@@ -3,17 +3,22 @@
 import { useForm } from "react-hook-form";
 import { useFormSubmit } from "@/hooks/useHooks";
 import { priceListService } from "@/services/price-list.service";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import ImageUpload from "@/components/upload/image-upload";
+import { vehicleService } from "@/services/vehicle.service";
 
 export default function PriceListModal({ open, selected, onClose }: any) {
     const {
         register,
         handleSubmit: formHandle,
         reset,
+        setValue,
+        watch,
     } = useForm({
         defaultValues: {
             name: "",
             description: "",
+            imageUrl: "",
             currency: "VND",
             dailyRate: 0,
             hourlyRate: null,
@@ -22,12 +27,44 @@ export default function PriceListModal({ open, selected, onClose }: any) {
             isActive: true
         }
     });
+    const imageUrl = watch("imageUrl") || "";
+
+    // Photos of vehicles already on this price list, offered as one-click choices.
+    const [vehiclePhotos, setVehiclePhotos] = useState<{ url: string; name: string }[]>([]);
+    useEffect(() => {
+        if (!open || !selected?.id) {
+            setVehiclePhotos([]);
+            return;
+        }
+        let cancelled = false;
+        vehicleService
+            .getAll({ priceListId: selected.id, skipDocumentCheck: "true", limit: 50 })
+            .then((res: any) => {
+                if (cancelled) return;
+                const items: any[] = Array.isArray(res?.items) ? res.items : [];
+                const seen = new Set<string>();
+                const photos: { url: string; name: string }[] = [];
+                for (const v of items) {
+                    for (const url of v.photos ?? []) {
+                        if (seen.has(url)) continue;
+                        seen.add(url);
+                        photos.push({ url, name: v.name });
+                    }
+                }
+                setVehiclePhotos(photos.slice(0, 18));
+            })
+            .catch(() => !cancelled && setVehiclePhotos([]));
+        return () => {
+            cancelled = true;
+        };
+    }, [open, selected?.id]);
 
     useEffect(() => {
         reset(
-            selected ?? {
+            selected ? { ...selected, imageUrl: selected.imageUrl ?? "" } : {
                 name: "",
                 description: "",
+                imageUrl: "",
                 currency: "VND",
                 dailyRate: 0,
                 hourlyRate: null,
@@ -58,6 +95,9 @@ export default function PriceListModal({ open, selected, onClose }: any) {
             delete clean.id;
             delete clean.createdAt;
             delete clean.updatedAt;
+            delete clean._count;
+            delete clean.vehicles;
+            clean.imageUrl = data.imageUrl || undefined;
 
 
             return selected
@@ -76,7 +116,7 @@ export default function PriceListModal({ open, selected, onClose }: any) {
 
     return (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-            <div className="bg-slate-900 border border-slate-700 p-6 w-[520px] rounded-lg shadow-xl">
+            <div className="bg-slate-900 border border-slate-700 p-6 w-[560px] max-h-[90vh] overflow-y-auto rounded-lg shadow-xl">
                 <h2 className="text-xl font-semibold mb-4 text-gray-200">
                     {selected ? "Chỉnh sửa bảng giá" : "Thêm bảng giá"}
                 </h2>
@@ -136,6 +176,34 @@ export default function PriceListModal({ open, selected, onClose }: any) {
                         className="input-dark focus:bg-white focus:text-black"
                         placeholder="Giá ngày lễ (không bắt buộc)"
                     />
+
+                    <div className="space-y-2">
+                        <ImageUpload
+                            label="Ảnh xe hiển thị ở trang chủ"
+                            value={imageUrl}
+                            onChange={(url) => setValue("imageUrl", url, { shouldDirty: true })}
+                        />
+                        {vehiclePhotos.length > 0 && (
+                            <div>
+                                <p className="mb-1.5 text-xs text-slate-400">Hoặc chọn ảnh của xe trong bảng giá này:</p>
+                                <div className="grid max-h-40 grid-cols-6 gap-2 overflow-y-auto">
+                                    {vehiclePhotos.map((p) => (
+                                        <button
+                                            key={p.url}
+                                            type="button"
+                                            title={p.name}
+                                            onClick={() => setValue("imageUrl", p.url, { shouldDirty: true })}
+                                            className={`aspect-[4/3] overflow-hidden rounded-md border-2 p-0 ${
+                                                imageUrl === p.url ? "border-cyan-500" : "border-transparent hover:border-slate-500"
+                                            }`}
+                                        >
+                                            <img src={p.url} alt={p.name} className="h-full w-full object-cover" loading="lazy" />
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </div>
 
                     <label className="text-gray-300 flex items-center gap-2 cursor-pointer">
                         <input type="checkbox" {...register("isActive")} />

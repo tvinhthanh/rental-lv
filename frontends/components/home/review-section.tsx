@@ -16,7 +16,6 @@ const reviews = [
 export default function ReviewSection() {
     return (
         <section className="py-16 relative overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f3a] via-[#0b1424] to-[#0b1424]" />
             <div className="max-w-6xl mx-auto relative px-4">
                 <h2 className="text-3xl font-bold text-center mb-10 flex items-center justify-center gap-2">
                     <Star className="w-8 h-8 fill-yellow-400 text-yellow-400" />

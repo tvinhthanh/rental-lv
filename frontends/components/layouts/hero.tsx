@@ -21,7 +21,7 @@ export default function Hero() {
     }, [heroImages.length]);
 
     return (
-        <section className="theme-dark-island relative overflow-hidden bg-[#0b1424]">
+        <section className="relative overflow-hidden bg-slate-950">
             {/* Fullwidth image section */}
             <div className="relative w-full h-[500px] md:h-[600px] lg:h-[700px]">
                 {heroImages.map((src, idx) => (
@@ -35,26 +35,26 @@ export default function Hero() {
                     />
                 ))}
                 {/* Overlay gradient */}
-                <div className="absolute inset-0 bg-gradient-to-r from-[#0b1424]/90 via-[#0b1424]/70 to-transparent z-10" />
-                <div className="absolute inset-0 bg-gradient-to-b from-transparent to-[#0b1424]/50 z-10" />
+                <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-transparent z-10" />
+                <div className="absolute inset-0 bg-gradient-to-b from-transparent from-55% to-[var(--background)] z-10" />
                 
                 {/* Content overlay */}
                 <div className="absolute inset-0 z-20 flex items-center">
                     <div className="max-w-6xl mx-auto px-4 w-full">
                         <div className="max-w-2xl space-y-5">
-                            <div className="inline-flex items-center gap-2 bg-white/10 backdrop-blur-sm text-blue-100 px-3 py-1 rounded-full text-xs uppercase tracking-[0.2em]">
+                            <div className="inline-flex items-center gap-2 border border-slate-700 bg-slate-900/70 text-slate-300 backdrop-blur-sm px-3 py-1 rounded-full text-xs uppercase tracking-[0.2em]">
                                 RENTAL LV • CHUẨN HÃNG
                     </div>
-                            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight bg-gradient-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent drop-shadow-lg">
+                            <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold leading-tight bg-gradient-to-r from-indigo-700 to-cyan-600 dark:from-indigo-300 dark:to-cyan-300 bg-clip-text text-transparent">
                         Lái xe chuẩn Ford, đặt nhanh trong một chạm
                     </h1>
-                            <p className="text-lg md:text-xl text-blue-100 max-w-xl drop-shadow-md">
+                            <p className="text-lg md:text-xl text-slate-200 max-w-xl">
                         Đội xe đời mới, bảo hiểm đầy đủ, hỗ trợ 24/7. Chọn xe, đặt lịch và nhận xe tại chi nhánh gần nhất.
                     </p>
                             <div className="flex flex-wrap gap-3 pt-2">
                         <a
                             href="/user/cars"
-                                    className="px-5 py-3 bg-white/10 backdrop-blur-sm border border-white/20 text-white font-semibold rounded-lg shadow-lg hover:bg-white/20 hover:-translate-y-0.5 transition hover:shadow-xl"
+                                    className="px-5 py-3 bg-slate-900/80 border border-slate-700 text-slate-50 backdrop-blur-sm font-semibold rounded-lg hover:bg-slate-800 hover:-translate-y-0.5 transition hover:shadow-xl"
                         >
                             Xem danh sách xe
                         </a>
@@ -65,10 +65,10 @@ export default function Hero() {
                             Bắt đầu đặt xe
                         </a>
                     </div>
-                            <div className="flex flex-wrap gap-6 pt-4 text-sm text-blue-100">
-                                <span className="drop-shadow-md">Xe mới 2022-2024</span>
-                                <span className="drop-shadow-md">Bảo dưỡng định kỳ</span>
-                                <span className="drop-shadow-md">Hỗ trợ 24/7</span>
+                            <div className="flex flex-wrap gap-6 pt-4 text-sm font-medium text-slate-200">
+                                <span>Xe mới 2022-2024</span>
+                                <span>Bảo dưỡng định kỳ</span>
+                                <span>Hỗ trợ 24/7</span>
                             </div>
                         </div>
                     </div>
@@ -79,7 +79,7 @@ export default function Hero() {
                     {heroImages.map((_, idx) => (
                         <span
                             key={idx}
-                            className={`h-2 w-2 rounded-full transition ${current === idx ? "bg-white" : "bg-white/40"}`}
+                            className={`h-2 w-2 rounded-full transition ${current === idx ? "bg-slate-50" : "bg-slate-50/40"}`}
                         />
                     ))}
                 </div>

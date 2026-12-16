@@ -36,7 +36,6 @@ export default function BranchMap() {
 
   return (
     <section className="py-16 relative overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f3a] via-[#0a1e36] to-[#0b1424]" />
       <div className="max-w-6xl mx-auto relative px-4">
         <div className="flex items-center justify-between flex-wrap gap-4 mb-6">
           <div className="flex items-center gap-3">

@@ -52,7 +52,7 @@ function CarsPageContent() {
     const [search, setSearch] = useState(searchParams.get("search") || "");
     const [branchId, setBranchId] = useState(searchParams.get("branchId") || "");
     const [brand, setBrand] = useState("");
-    const [priceListId, setPriceListId] = useState("");
+    const [priceListId, setPriceListId] = useState(searchParams.get("priceListId") || "");
     const [status, setStatus] = useState(searchParams.get("status") || "");
 
     // Debounce search so typing does not fire an API request + router.replace per keystroke
@@ -109,6 +109,7 @@ function CarsPageContent() {
         if (debouncedSearch) params.search = debouncedSearch;
         if (branchId) params.branchId = branchId;
         if (status) params.status = status;
+        if (priceListId) params.priceListId = priceListId;
 
         setLoading(true);
         setError(null);
@@ -131,7 +132,7 @@ function CarsPageContent() {
         return () => {
             cancelled = true;
         };
-    }, [debouncedSearch, branchId, status]);
+    }, [debouncedSearch, branchId, status, priceListId]);
 
     const brands = useMemo(
         () => [...new Set(vehicles.map((c) => c.brand?.name).filter((x): x is string => Boolean(x)))],
@@ -172,10 +173,11 @@ function CarsPageContent() {
         if (debouncedSearch) params.set("search", debouncedSearch);
         if (branchId) params.set("branchId", branchId);
         if (status) params.set("status", status);
+        if (priceListId) params.set("priceListId", priceListId);
         const qs = params.toString();
         const url = qs ? `/user/cars?${qs}` : "/user/cars";
         router.replace(url, { scroll: false });
-    }, [debouncedSearch, branchId, status, router]);
+    }, [debouncedSearch, branchId, status, priceListId, router]);
 
     const getStatusColor = (s: string) => {
         switch (s) {

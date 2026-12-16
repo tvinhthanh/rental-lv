@@ -85,7 +85,6 @@ export default function CarSlider() {
     if (loading) {
         return (
             <section className="relative overflow-hidden py-16">
-                <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f3a] via-[#0d2c52] to-[#0b1424]" />
                 <div className="max-w-6xl mx-auto relative px-4 py-20 text-center text-gray-400">
                     Đang tải xe nổi bật...
                 </div>
@@ -96,7 +95,6 @@ export default function CarSlider() {
     if (error) {
         return (
             <section className="relative overflow-hidden py-16">
-                <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f3a] via-[#0d2c52] to-[#0b1424]" />
                 <div className="max-w-6xl mx-auto relative px-4 py-20 text-center">
                     <p className="text-red-400 mb-2">Lỗi: {error}</p>
                     <p className="text-gray-400 text-sm">Vui lòng thử lại sau</p>
@@ -108,7 +106,6 @@ export default function CarSlider() {
     if (vehicles.length === 0) {
         return (
             <section className="relative overflow-hidden py-16">
-                <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f3a] via-[#0d2c52] to-[#0b1424]" />
                 <div className="max-w-6xl mx-auto relative px-4 py-20 text-center text-gray-400">
                     Chưa có xe nổi bật để hiển thị
                 </div>
@@ -143,7 +140,6 @@ export default function CarSlider() {
 
     return (
         <section className="relative overflow-hidden py-16">
-            <div className="absolute inset-0 bg-gradient-to-br from-[#0b1f3a] via-[#0d2c52] to-[#0b1424]" />
             <div className="max-w-6xl mx-auto relative px-4">
                 <div className="flex items-center justify-between mb-6">
                     <div>

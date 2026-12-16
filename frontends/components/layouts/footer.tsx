@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Mail, MapPin, Phone, Facebook, Instagram, Youtube } from "lucide-react";
+import { MapPin, Phone, Facebook, Instagram, Youtube } from "lucide-react";
 import { useSettings } from "@/contexts/SettingsContext";
 import { usePathname } from "next/navigation";
 
@@ -162,17 +162,17 @@ export default function Footer() {
                         </p>
                         <form onSubmit={handleSubscribe} className="space-y-3">
                             <div className="flex flex-col sm:flex-row gap-2">
-                                <div className="flex-1 relative">
-                                    <Mail className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 w-4 h-4 sm:w-5 sm:h-5 text-blue-200" />
-                                    <input
-                                        type="email"
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        placeholder="Nhập email của bạn"
-                                        className="w-full pl-8 sm:pl-10 pr-3 sm:pr-4 py-2 sm:py-2.5 text-sm sm:text-base bg-white/10 border border-white/20 rounded-lg text-white placeholder-blue-200/50 focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition"
-                                        required
-                                    />
-                                </div>
+                                {/* No icon inside: the global input rule forces padding with !important, so it overlapped the text. */}
+                                <input
+                                    type="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    placeholder="Email của bạn"
+                                    aria-label="Email nhận tin"
+                                    autoComplete="email"
+                                    className="min-w-0 flex-1"
+                                    required
+                                />
                                 <button
                                     type="submit"
                                     className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 bg-gradient-to-r from-indigo-600 to-cyan-500 text-white text-sm sm:text-base font-semibold rounded-lg hover:shadow-lg hover:shadow-cyan-500/50 active:scale-95 transition"
@@ -198,7 +198,7 @@ export default function Footer() {
                                 <>
                                     <div className="flex items-start sm:items-center gap-2 text-blue-100">
                                         <MapPin className="w-4 h-4 text-cyan-300 flex-shrink-0 mt-0.5 sm:mt-0" />
-                                        <span className="break-words">123 Đường ABC, Quận 1, TP.HCM</span>
+                                        <span className="break-words">123 Nguyễn Huệ, Phường Sài Gòn, TP. Hồ Chí Minh</span>
                                     </div>
                                     <div className="flex items-center gap-2 text-blue-100">
                                         <Phone className="w-4 h-4 text-cyan-300 flex-shrink-0" />

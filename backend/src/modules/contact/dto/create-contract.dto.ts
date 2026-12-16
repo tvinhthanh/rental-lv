@@ -1,46 +1,27 @@
-import { IsOptional, IsString, IsDateString, IsNumber } from 'class-validator';
+import { IsMongoId, IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
+/**
+ * Dates and amount are not taken from the request: the contract copies them from the booking,
+ * so the two can never disagree.
+ */
 export class CreateContractDto {
-    @IsString()
+    @IsMongoId()
     bookingId!: string;
 
-    @IsOptional()
-    @IsDateString()
-    startDate?: string;
-
-    @IsOptional()
-    @IsDateString()
-    endDate?: string;
-
+    /** Defaults to the configured share of the total (30%), rounded to 1,000 đ. */
     @IsOptional()
     @IsNumber()
-    totalAmount?: number;
-
-    @IsOptional()
-    @IsNumber()
+    @Min(0)
     depositAmount?: number;
 
+    /** Articles from 4 on. Defaults to the terms configured in settings. */
     @IsOptional()
     @IsString()
+    @MaxLength(20000)
     terms?: string;
 
     @IsOptional()
     @IsString()
+    @MaxLength(2000)
     notes?: string;
-
-    @IsOptional()
-    @IsString()
-    customerSignature?: string;
-
-    @IsOptional()
-    @IsString()
-    employeeSignature?: string;
-
-    @IsOptional()
-    @IsString()
-    signedBy?: string;
-
-    @IsOptional()
-    @IsString()
-    fileUrl?: string;
 }

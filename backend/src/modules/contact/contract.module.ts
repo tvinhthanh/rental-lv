@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ContractService } from './contract.service';
-import { ContractController } from './contract.controller';
+import { ContractController, MyContractController } from './contract.controller';
 import { CloudinaryModule } from '@/cloudinary/cloudinary.module';
 import { CloudinaryService } from '@/cloudinary/cloudinary.service';
 
 @Module({
     imports: [CloudinaryModule],
-    controllers: [ContractController],
+    controllers: [MyContractController, ContractController],
     providers: [ContractService, CloudinaryService],
     exports: [ContractService]
 })

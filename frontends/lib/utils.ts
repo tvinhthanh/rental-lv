@@ -40,11 +40,13 @@ const TRANSLATIONS: Record<string, Record<string, string>> = {
   },
   deposit: {
     HELD: "Đang giữ cọc",
+    PENDING_REFUND: "Chờ hoàn cọc",
+    REFUNDED: "Đã hoàn cọc",
     RELEASED: "Đã hoàn cọc",
     FORFEITED: "Khấu trừ cọc",
   },
   contract: {
-    DRAFT: "Bản nháp",
+    DRAFT: "Chờ ký",
     SIGNED: "Đã ký",
     COMPLETED: "Hoàn thành",
     CANCELLED: "Đã hủy",

@@ -1,4 +1,5 @@
 import { HttpAdapterHost, NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
@@ -9,9 +10,12 @@ import { StripSecretsInterceptor } from './interceptors/strip-secrets.intercepto
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true, // Enable raw body for Stripe webhook
   });
+
+  // Contract signing posts two signature images (data URLs); the 100 KB default is too tight.
+  app.useBodyParser('json', { limit: '1mb' });
 
   // Enable CORS
   app.enableCors({

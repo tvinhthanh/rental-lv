@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Save, Key, Globe, Image, Map, Mail, Eye, EyeOff, Settings, FileText, Monitor } from "lucide-react";
+import { Save, Key, Globe, Image, Map, Mail, Eye, EyeOff, Settings, FileText, Monitor, FileSignature } from "lucide-react";
 import { toast } from "sonner";
 import { settingsService } from "@/services/settings.service";
 import HtmlEditor from "@/components/editor/html-editor";
@@ -43,7 +43,28 @@ interface SettingsData {
     privacyContent: string;
     refundContent: string;
     contactContent: string;
+
+    // Contract (Party A on every rental contract)
+    companyName: string;
+    companyAddress: string;
+    companyPhone: string;
+    companyEmail: string;
+    companyTaxCode: string;
+    companyRepresentative: string;
+    companyRepresentativeTitle: string;
+    contractTerms: string;
+    contractDepositPercent: number;
 }
+
+const CONTRACT_FIELDS: { key: keyof SettingsData; label: string; placeholder: string; hint?: string }[] = [
+    { key: "companyName", label: "Tên doanh nghiệp", placeholder: "Công ty TNHH Rental Việt Nam", hint: "Để trống thì dùng tên website" },
+    { key: "companyTaxCode", label: "Mã số thuế", placeholder: "0312345678" },
+    { key: "companyAddress", label: "Địa chỉ trụ sở", placeholder: "123 Nguyễn Huệ, Phường Sài Gòn, TP. Hồ Chí Minh", hint: "Để trống thì dùng địa chỉ chi nhánh" },
+    { key: "companyPhone", label: "Điện thoại", placeholder: "1900 1234" },
+    { key: "companyEmail", label: "Email", placeholder: "hopdong@rental.vn" },
+    { key: "companyRepresentative", label: "Người đại diện mặc định", placeholder: "Nguyễn Văn A", hint: "In khi hợp đồng chưa có nhân viên ký" },
+    { key: "companyRepresentativeTitle", label: "Chức vụ người đại diện", placeholder: "Nhân viên chi nhánh" },
+];
 
 export default function SettingsPage() {
     const [settings, setSettings] = useState<SettingsData>({
@@ -71,12 +92,21 @@ export default function SettingsPage() {
         privacyContent: "",
         refundContent: "",
         contactContent: "",
+        companyName: "",
+        companyAddress: "",
+        companyPhone: "",
+        companyEmail: "",
+        companyTaxCode: "",
+        companyRepresentative: "",
+        companyRepresentativeTitle: "",
+        contractTerms: "",
+        contractDepositPercent: 30,
     });
 
     const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
     const [loading, setLoading] = useState(false);
     const [saving, setSaving] = useState(false);
-    const [activeTab, setActiveTab] = useState<"system" | "website" | "content">("system");
+    const [activeTab, setActiveTab] = useState<"system" | "website" | "content" | "contract">("system");
 
     async function loadSettings() {
         try {
@@ -205,6 +235,17 @@ export default function SettingsPage() {
                     >
                         <FileText className="w-5 h-5" />
                         Nội dung trang
+                    </button>
+                    <button
+                        onClick={() => setActiveTab("contract")}
+                        className={`px-6 py-3 font-semibold transition-all flex items-center gap-2 ${
+                            activeTab === "contract"
+                                ? "text-cyan-400 border-b-2 border-cyan-400"
+                                : "text-gray-400 hover:text-white"
+                        }`}
+                    >
+                        <FileSignature className="w-5 h-5" />
+                        Hợp đồng
                     </button>
                 </div>
             </div>
@@ -524,6 +565,65 @@ export default function SettingsPage() {
                         </div>
                     </div>
                 </div>
+                    </>
+                )}
+
+                {/* Tab 4: Hợp đồng */}
+                {activeTab === "contract" && (
+                    <>
+                        <div className="bg-white/5 border border-white/10 rounded-xl p-6">
+                            <div className="mb-6">
+                                <h2 className="text-xl font-semibold text-white">Bên cho thuê (Bên A)</h2>
+                                <p className="mt-1 text-sm text-gray-400">In ở phần đầu mọi hợp đồng thuê xe. Thay đổi áp dụng cho bản PDF tạo từ nay về sau.</p>
+                            </div>
+                            <div className="grid md:grid-cols-2 gap-4">
+                                {CONTRACT_FIELDS.map((f) => (
+                                    <div key={f.key} className={f.key === "companyAddress" ? "md:col-span-2" : undefined}>
+                                        <label htmlFor={`set-${f.key}`} className="block text-sm font-medium text-gray-300 mb-2">{f.label}</label>
+                                        <input
+                                            id={`set-${f.key}`}
+                                            type="text"
+                                            value={(settings[f.key] as string) ?? ""}
+                                            onChange={(e) => handleChange(f.key, e.target.value)}
+                                            placeholder={f.placeholder}
+                                            className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400"
+                                        />
+                                        {f.hint && <p className="mt-1 text-xs text-gray-500">{f.hint}</p>}
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="bg-white/5 border border-white/10 rounded-xl p-6">
+                            <div className="mb-6">
+                                <h2 className="text-xl font-semibold text-white">Điều khoản và đặt cọc</h2>
+                                <p className="mt-1 text-sm text-gray-400">
+                                    Điều 1–3 (xe, thời hạn, giá) được tạo tự động từ đơn đặt xe, nên điều khoản ở đây bắt đầu từ Điều 4.
+                                    Dòng bắt đầu bằng &quot;Điều …&quot; được in đậm, dòng bắt đầu bằng &quot;-&quot; thành gạch đầu dòng.
+                                </p>
+                            </div>
+                            <div className="mb-4 max-w-xs">
+                                <label htmlFor="set-deposit" className="block text-sm font-medium text-gray-300 mb-2">Tiền cọc gợi ý (% tổng giá trị)</label>
+                                <input
+                                    id="set-deposit"
+                                    type="number"
+                                    min={0}
+                                    max={100}
+                                    value={settings.contractDepositPercent ?? 30}
+                                    onChange={(e) => handleChange("contractDepositPercent", Math.min(100, Math.max(0, Number(e.target.value) || 0)))}
+                                    className="w-full px-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-cyan-400"
+                                />
+                            </div>
+                            <label htmlFor="set-terms" className="block text-sm font-medium text-gray-300 mb-2">Điều khoản mặc định</label>
+                            <textarea
+                                id="set-terms"
+                                value={settings.contractTerms ?? ""}
+                                onChange={(e) => handleChange("contractTerms", e.target.value)}
+                                placeholder="Để trống để dùng mẫu điều khoản có sẵn (Điều 4–8: quyền và nghĩa vụ hai bên, phụ phí, chấm dứt hợp đồng, điều khoản chung)."
+                                rows={16}
+                                className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-cyan-400 font-mono text-sm leading-relaxed"
+                            />
+                        </div>
                     </>
                 )}
 

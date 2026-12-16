@@ -384,8 +384,13 @@ model Contract {
   signedBy          String?
   notes             String?
 
+  // DRAFT → SIGNED (both parties signed) → COMPLETED (booking completed); DRAFT/SIGNED → CANCELLED (booking cancelled)
   status  String  @default("DRAFT")
   fileUrl String?
+
+  createdBy   String?   // staff who drew it up (printed as Party A representative until someone signs)
+  signedAt    DateTime?
+  cancelledAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

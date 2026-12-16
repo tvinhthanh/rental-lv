@@ -1,4 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Inject, forwardRef, Optional } from '@nestjs/common';
+import { ContractService } from '../contact/contract.service';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
@@ -14,6 +15,11 @@ import { NotificationGateway } from '../notification/notification.gateway';
 import { memberDiscountPercent } from '../membership/membership.plans';
 
 type Tx = Prisma.TransactionClient;
+
+const CONTRACT_SUMMARY = {
+    id: true, contractNo: true, status: true, startDate: true, endDate: true,
+    totalAmount: true, depositAmount: true, signedAt: true, signedBy: true, createdAt: true,
+} satisfies Prisma.ContractSelect;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Vehicle states that cannot be rented out. */
 const UNRENTABLE_VEHICLE_STATUSES = ['MAINTENANCE', 'INACTIVE', 'RETIRED', 'SOLD'];
@@ -26,6 +32,7 @@ export class BookingService {
         private audit: AuditLogService,
         private redisService: RedisService,
         @InjectQueue('booking-queue') private bookingQueue: Queue,
+        private contracts: ContractService,
         @Optional() @Inject(forwardRef(() => NotificationGateway))
         private notificationGateway?: NotificationGateway
     ) { }
@@ -38,14 +45,14 @@ export class BookingService {
     /** Bookings in these states hold the car. CONTRACTED was missing, so a signed booking could be double-booked. */
     static readonly ACTIVE_STATUSES = ['PENDING', 'CONFIRMED', 'CONTRACTED', 'ONGOING'];
 
-    /** Allowed status changes. Anything else is rejected. */
-    private static readonly TRANSITIONS: Record<string, string[]> = {
-        PENDING: ['CONFIRMED', 'CONTRACTED', 'CANCELLED'],
-        CONFIRMED: ['CONTRACTED', 'CANCELLED'],
-        CONTRACTED: ['ONGOING', 'CANCELLED'],
-        ONGOING: ['COMPLETED'],
-        COMPLETED: [],
-        CANCELLED: [],
+    /**
+     * Status changes staff may make by hand. The others belong to a step that also writes its
+     * paperwork, and setting them by hand left bookings stuck for good:
+     *   CONTRACTED ← creating the contract, ONGOING ← the handover,
+     *   COMPLETED  ← paid invoice + return report, CANCELLED ← cancel().
+     */
+    private static readonly MANUAL_TRANSITIONS: Record<string, string[]> = {
+        PENDING: ['CONFIRMED'],
     };
 
     //  CHECK VEHICLE AVAILABLE 
@@ -209,7 +216,8 @@ export class BookingService {
                     vehicle: true,
                     branch: true,
                     returnBranch: true,
-                    contract: true,
+                    // Signature images stay out of booking payloads (also served to customers).
+                    contract: { select: CONTRACT_SUMMARY },
                     deposit: true,
                     handover: true,
                     returnReport: true,
@@ -239,7 +247,8 @@ export class BookingService {
                 vehicle: true,
                 branch: true,
                 returnBranch: true,
-                contract: true,
+                // Signature images stay out of booking payloads (also served to customers).
+                contract: { select: CONTRACT_SUMMARY },
                 deposit: true,
                 handover: true,
                 returnReport: true,
@@ -409,6 +418,16 @@ export class BookingService {
         if (pickup >= rt) throw new BadRequestException('Invalid pickup/return date');
         const vehicleId = dto.vehicleId ?? before.vehicleId;
 
+        // A signed contract is what the customer agreed to: its dates, car and price cannot move under it.
+        const changesTerms = !!(dto.pickupDate || dto.returnDate || dto.vehicleId || dto.discountAmount !== undefined || dto.promotionId !== undefined);
+        if (changesTerms) {
+            const contract = await this.prisma.contract.findUnique({ where: { bookingId: id }, select: { status: true } });
+            if (contract && contract.status !== 'DRAFT') {
+                throw new BadRequestException('Hợp đồng đã ký: không đổi được ngày, xe hay giá. Hủy đơn và đặt lại nếu cần thay đổi');
+            }
+        }
+
+        let staleContract: string | null = null;
         const updated = await this.prisma.$transaction(async (tx) => {
             const scheduleChanged = !!(dto.pickupDate || dto.returnDate || dto.vehicleId);
             if (scheduleChanged) {
@@ -431,7 +450,7 @@ export class BookingService {
             let discount = dto.discountAmount ?? (promo ? this.promoDiscount(promo, baseAmount) : before.discountAmount);
             discount = Math.min(Math.round(discount), baseAmount);
 
-            return tx.booking.update({
+            const row = await tx.booking.update({
                 where: { id },
                 data: {
                     vehicleId,
@@ -445,9 +464,13 @@ export class BookingService {
                     totalAmount: baseAmount - discount,
                 }
             });
+            // An unsigned contract follows the booking (dates, amount); its PDF is rebuilt below.
+            staleContract = await ContractService.syncWithBooking(tx, id, 'UPDATED');
+            return row;
         });
 
         await this.audit.log(actorId ?? null, 'UPDATE', 'Booking', id, { before, after: updated });
+        if (staleContract) this.contracts.refreshPdfLater(staleContract);
         return updated;
     }
 
@@ -457,8 +480,11 @@ export class BookingService {
 
         const current = await this.prisma.booking.findUnique({ where: { id }, select: { status: true } });
         if (!current) throw new NotFoundException('Booking not found');
-        if (!BookingService.TRANSITIONS[current.status]?.includes(status)) {
-            throw new BadRequestException(`Cannot change booking from ${current.status} to ${status}`);
+        if (!BookingService.MANUAL_TRANSITIONS[current.status]?.includes(status)) {
+            throw new BadRequestException(
+                `Cannot change booking from ${current.status} to ${status} by hand: ` +
+                'CONTRACTED comes from creating the contract, ONGOING from the handover, COMPLETED from the paid invoice after return',
+            );
         }
 
         // Conditional update: fails if someone else changed the status in between.
@@ -470,26 +496,84 @@ export class BookingService {
     }
 
     //  CANCEL
-    /** Customers may cancel before the contract is signed; staff until the car is handed over. Frees the promotion use. */
+    /**
+     * Customers may cancel before the contract is signed; staff until the car is handed over
+     * (also an ONGOING booking with no handover, which older manual status changes left stuck).
+     * Frees the promotion use, flags a held deposit for refund and voids an invoice nothing was paid on.
+     */
     async cancel(id: string, reason: string | undefined, actorId?: string, byStaff = false) {
-        const current = await this.prisma.booking.findUnique({ where: { id }, select: { status: true, promotionId: true } });
+        const current = await this.prisma.booking.findUnique({
+            where: { id },
+            select: { status: true, promotionId: true, handover: { select: { id: true } } },
+        });
         if (!current) throw new NotFoundException('Booking not found');
         const cancellable = byStaff ? ['PENDING', 'CONFIRMED', 'CONTRACTED'] : ['PENDING', 'CONFIRMED'];
-        if (!cancellable.includes(current.status)) {
+        const stuckOngoing = byStaff && current.status === 'ONGOING' && !current.handover;
+        if (!cancellable.includes(current.status) && !stuckOngoing) {
             throw new BadRequestException(`Cannot cancel a booking that is ${current.status}`);
         }
 
-        await this.prisma.$transaction(async (tx) => {
+        const followUp = await this.prisma.$transaction(async (tx) => {
             const { count } = await tx.booking.updateMany({
                 where: { id, status: current.status },
                 data: { status: 'CANCELLED', cancelReason: reason },
             });
             if (count !== 1) throw new ConflictException('Booking status changed concurrently, please retry');
             await this.releasePromotion(tx, current.promotionId);
+            const money = await this.settleCancelledBookingMoney(tx, id);
+            const contractId = await ContractService.syncWithBooking(tx, id, 'CANCELLED');
+            return { ...money, contractId };
         });
 
-        await this.audit.log(actorId ?? null, 'CANCEL', 'Booking', id, { reason });
+        await this.audit.log(actorId ?? null, 'CANCEL', 'Booking', id, { reason, ...followUp });
+        // Reprint the contract with the "ĐÃ HỦY" watermark.
+        if (followUp.contractId) this.contracts.refreshPdfLater(followUp.contractId);
         return this.prisma.booking.findUnique({ where: { id } });
+    }
+
+    /**
+     * Money left on a cancelled booking. A deposit with a balance becomes PENDING_REFUND so staff
+     * see it must be paid back (it used to stay HELD with nothing pointing at it). An invoice with
+     * no successful payment is voided; one with payments is left as is for a refund.
+     * Shared with the auto-cancel job.
+     */
+    async settleCancelledBookingMoney(tx: Tx, bookingId: string) {
+        const result: { depositToRefund?: number; invoiceCancelled?: boolean } = {};
+        let deposit = await tx.deposit.findUnique({ where: { bookingId } });
+
+        const invoice = await tx.invoice.findUnique({ where: { bookingId } });
+        if (invoice && invoice.status !== 'CANCELLED') {
+            const paid = await tx.payment.count({ where: { invoiceId: invoice.id, status: 'SUCCESS' } });
+            if (!paid) {
+                // Deposit money applied to this invoice goes back to the deposit balance first.
+                if (deposit && invoice.depositApplied > 0) {
+                    deposit = await tx.deposit.update({
+                        where: { id: deposit.id },
+                        data: { usedAmount: Math.max(deposit.usedAmount - invoice.depositApplied, 0) },
+                    });
+                    await tx.depositDetail.create({
+                        data: {
+                            depositId: deposit.id,
+                            itemType: 'INVOICE',
+                            identifier: invoice.invoiceNo,
+                            amount: invoice.depositApplied,
+                            notes: `Released from cancelled invoice ${invoice.invoiceNo}`,
+                        },
+                    });
+                }
+                await tx.invoice.update({ where: { id: invoice.id }, data: { status: 'CANCELLED', depositApplied: 0 } });
+                result.invoiceCancelled = true;
+            }
+        }
+
+        if (deposit) {
+            const remaining = deposit.totalAmount - deposit.usedAmount - deposit.refundedAmount;
+            if (remaining > 0 && deposit.status === 'HELD') {
+                await tx.deposit.update({ where: { id: deposit.id }, data: { status: 'PENDING_REFUND' } });
+                result.depositToRefund = remaining;
+            }
+        }
+        return result;
     }
 
     //  DELETE (admin)
@@ -599,7 +683,8 @@ export class BookingService {
                     vehicle: { include: { category: true, branch: true } },
                     branch: true,
                     returnBranch: true,
-                    contract: true,
+                    // Signature images stay out of booking payloads (also served to customers).
+                    contract: { select: CONTRACT_SUMMARY },
                     deposit: true,
                     handover: true,
                     returnReport: true,

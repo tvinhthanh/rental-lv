@@ -4,7 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import { bookingService } from "@/services/booking.service";
 import { useCustomer } from "@/hooks/useCustomer";
 import Link from "next/link";
-import { CalendarDays, Car, MapPin, Receipt, Timer } from "lucide-react";
+import { CalendarDays, Car, Download, FileText, MapPin, Receipt, Timer } from "lucide-react";
+import { toast } from "sonner";
+import { apiErrorMessage, myContractPdfPath, openContractPdf } from "@/services/contract.service";
+import { ContractStatusBadge } from "@/components/contracts/contract-ui";
+
+async function downloadContract(bookingId: string, contractNo: string) {
+    try {
+        await openContractPdf(myContractPdfPath(bookingId), `hop-dong-${contractNo}.pdf`, "download");
+    } catch (e) {
+        toast.error(apiErrorMessage(e, "Không tải được hợp đồng"));
+    }
+}
 
 export default function UserBookingsPage() {
     const { customer, loading: customerLoading } = useCustomer();
@@ -159,6 +170,23 @@ export default function UserBookingsPage() {
                                         </p>
                                     </div>
                                 </div>
+
+                                {b.contract && (
+                                    <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm">
+                                        <span className="flex min-w-0 items-center gap-2 text-blue-100">
+                                            <FileText className="h-4 w-4 shrink-0" />
+                                            <span className="truncate font-mono">{b.contract.contractNo}</span>
+                                            <ContractStatusBadge status={b.contract.status} />
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={() => downloadContract(b.id, b.contract.contractNo)}
+                                            className="inline-flex shrink-0 items-center gap-1.5 text-blue-100 hover:text-white"
+                                        >
+                                            <Download className="h-4 w-4" /> Tải hợp đồng
+                                        </button>
+                                    </div>
+                                )}
 
                                 <div className="mt-5 flex justify-between items-center">
                                     <div className="text-sm text-blue-200">

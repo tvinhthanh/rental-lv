@@ -157,6 +157,7 @@ function DepositsContent() {
                                                 <span className={`px-2 py-1 rounded text-xs font-semibold ${
                                                     d.status === "HELD" ? "bg-blue-500/20 text-blue-400" :
                                                     d.status === "REFUNDED" ? "bg-emerald-500/20 text-emerald-400" :
+                                                    d.status === "PENDING_REFUND" ? "bg-amber-500/20 text-amber-400" :
                                                     "bg-slate-500/20 text-slate-400"
                                                 }`}>
                                                     {translateStatus(d.status, 'deposit')}

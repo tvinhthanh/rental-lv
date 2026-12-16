@@ -213,6 +213,9 @@ erDiagram
     String notes "❓"
     String status 
     String fileUrl "❓"
+    String createdBy "❓"
+    DateTime signedAt "❓"
+    DateTime cancelledAt "❓"
     DateTime createdAt 
     DateTime updatedAt 
     }

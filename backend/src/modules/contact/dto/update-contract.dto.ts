@@ -1,47 +1,19 @@
-import { IsOptional, IsString, IsDateString, IsNumber } from 'class-validator';
+import { IsNumber, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
+/** A DRAFT contract: what the booking does not own. Dates and amount follow the booking. */
 export class UpdateContractDto {
     @IsOptional()
-    @IsDateString()
-    startDate?: string;
-
-    @IsOptional()
-    @IsDateString()
-    endDate?: string;
-
-    @IsOptional()
     @IsNumber()
-    totalAmount?: number;
-
-    @IsOptional()
-    @IsNumber()
+    @Min(0)
     depositAmount?: number;
 
     @IsOptional()
     @IsString()
+    @MaxLength(20000)
     terms?: string;
 
     @IsOptional()
     @IsString()
-    customerSignature?: string;
-
-    @IsOptional()
-    @IsString()
-    employeeSignature?: string;
-
-    @IsOptional()
-    @IsString()
-    signedBy?: string;
-
-    @IsOptional()
-    @IsString()
+    @MaxLength(2000)
     notes?: string;
-
-    @IsOptional()
-    @IsString()
-    status?: string;
-
-    @IsOptional()
-    @IsString()
-    fileUrl?: string;
 }

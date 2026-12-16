@@ -1,9 +1,24 @@
- "use client";
+"use client";
 
-import { useEffect, useState, Suspense, FormEvent } from "react";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
+import { ArrowLeft, FileText } from "lucide-react";
 import { bookingService } from "@/services/booking.service";
-import { rentalProcessService } from "@/services/rental-process.service";
+import { apiErrorMessage, contractService } from "@/services/contract.service";
+import { fmtDateTime, rentalDays, vnd } from "@/components/contracts/contract-ui";
+
+const roundThousand = (n: number) => Math.round(n / 1000) * 1000;
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+    return (
+        <div className="flex justify-between gap-4 py-1.5 text-sm">
+            <dt className="text-slate-500">{label}</dt>
+            <dd className="text-right text-slate-200">{children || "—"}</dd>
+        </div>
+    );
+}
 
 function CreateContractContent() {
     const params = useSearchParams();
@@ -11,313 +26,198 @@ function CreateContractContent() {
     const bookingId = params.get("bookingId") ?? "";
 
     const [booking, setBooking] = useState<any | null>(null);
-    const [loading, setLoading] = useState<boolean>(true);
-    const [submitting, setSubmitting] = useState<boolean>(false);
-    const [error, setError] = useState<string | null>(null);
-    const [success, setSuccess] = useState<string | null>(null);
-
-    const [startDate, setStartDate] = useState<string>("");
-    const [endDate, setEndDate] = useState<string>("");
-    const [totalAmount, setTotalAmount] = useState<string>("");
-    const [terms, setTerms] = useState<string>("Default rental contract terms...");
-    const [notes, setNotes] = useState<string>("");
-
-    // Validation errors
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [loadError, setLoadError] = useState<string | null>(bookingId ? null : "Thiếu mã đơn đặt xe");
+    const [depositPercent, setDepositPercent] = useState(30);
+    const [deposit, setDeposit] = useState("");
+    const [notes, setNotes] = useState("");
+    const [defaultTerms, setDefaultTerms] = useState("");
+    const [customTerms, setCustomTerms] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
-        if (!bookingId) {
-            setError("Không tìm thấy bookingId");
-            setLoading(false);
-            return;
-        }
-
-        async function loadBooking() {
-            try {
-                setLoading(true);
-                const res = await bookingService.get(bookingId);
+        if (!bookingId) return;
+        Promise.all([bookingService.get(bookingId), contractService.defaults()])
+            .then(([res, defaults]: any[]) => {
                 const b = res?.data || res;
                 setBooking(b);
-
-                // Prefill fields
-                if (b?.pickupDate) {
-                    setStartDate(new Date(b.pickupDate).toISOString().slice(0, 10));
-                }
-                if (b?.returnDate) {
-                    setEndDate(new Date(b.returnDate).toISOString().slice(0, 10));
-                }
-                if (b?.totalAmount != null) {
-                    setTotalAmount(String(b.totalAmount));
-                }
-            } catch (e: any) {
-                console.error("Load booking failed", e);
-                setError("Không thể tải thông tin booking");
-            } finally {
-                setLoading(false);
-            }
-        }
-
-        loadBooking();
+                setDefaultTerms(defaults?.terms ?? "");
+                const pct = defaults?.depositPercent ?? 30;
+                setDepositPercent(pct);
+                setDeposit(String(roundThousand(((b?.totalAmount ?? 0) * pct) / 100)));
+            })
+            .catch((e) => setLoadError(apiErrorMessage(e, "Không tải được đơn đặt xe")));
     }, [bookingId]);
 
-    function validateForm(): boolean {
-        const newErrors: Record<string, string> = {};
+    const total = booking?.totalAmount ?? 0;
+    const depositNum = Number(deposit);
+    const depositError =
+        deposit.trim() === "" || !Number.isFinite(depositNum) || depositNum < 0
+            ? "Nhập số tiền hợp lệ"
+            : depositNum > total
+                ? "Không được lớn hơn tổng giá trị"
+                : null;
+    const blocked = booking && !["PENDING", "CONFIRMED"].includes(booking.status) ? booking.status : null;
 
-        // Validate startDate
-        if (!startDate) {
-            newErrors.startDate = "Ngày bắt đầu hợp đồng là bắt buộc";
-        }
-
-        // Validate endDate
-        if (!endDate) {
-            newErrors.endDate = "Ngày kết thúc hợp đồng là bắt buộc";
-        } else if (startDate && new Date(endDate) <= new Date(startDate)) {
-            newErrors.endDate = "Ngày kết thúc phải sau ngày bắt đầu";
-        }
-
-        // Validate totalAmount
-        if (!totalAmount || totalAmount.trim() === "") {
-            newErrors.totalAmount = "Tổng tiền hợp đồng là bắt buộc";
-        } else {
-            const amount = Number(totalAmount);
-            if (isNaN(amount) || amount <= 0) {
-                newErrors.totalAmount = "Tổng tiền phải lớn hơn 0";
-            }
-        }
-
-
-        // Validate terms
-        if (!terms || terms.trim() === "") {
-            newErrors.terms = "Điều khoản hợp đồng là bắt buộc";
-        }
-
-        setErrors(newErrors);
-        return Object.keys(newErrors).length === 0;
-    }
-
-    async function handleSubmit(e: FormEvent) {
+    async function submit(e: FormEvent) {
         e.preventDefault();
-        if (!bookingId) return;
-
-        // Validate form trước khi submit
-        if (!validateForm()) {
-            setError("Vui lòng kiểm tra lại các trường không hợp lệ");
-            return;
-        }
-
-        setError(null);
-        setSuccess(null);
+        if (depositError || blocked) return;
         setSubmitting(true);
-
         try {
-            const payload: any = {
+            const created: any = await contractService.create({
                 bookingId,
-            };
-
-            if (startDate) payload.startDate = startDate;
-            if (endDate) payload.endDate = endDate;
-            if (totalAmount) payload.totalAmount = Number(totalAmount);
-            if (terms) payload.terms = terms;
-            if (notes) payload.notes = notes;
-
-            const created = await rentalProcessService.createContract(payload);
-
-            let successMsg = "Tạo hợp đồng thành công";
-            if (created?.pdfGenerated) {
-                successMsg += " • PDF hợp đồng đã được tạo và lưu";
-            } else if (created?.pdfError) {
-                successMsg += ` • Lưu ý: PDF hợp đồng chưa được tạo (${created.pdfError})`;
-            } else {
-                successMsg += " • Lưu ý: PDF hợp đồng chưa được tạo";
-            }
-
-            setSuccess(successMsg);
-
-            // Chuyển về trang danh sách hợp đồng và tự động mở modal chi tiết
-            setTimeout(() => {
-                router.push(`/employee/contracts?contractId=${created.id}`);
-            }, 1500);
-        } catch (e: any) {
-            console.error("Create contract failed", e);
-            setError(e?.message || "Tạo hợp đồng thất bại");
-        } finally {
+                depositAmount: depositNum,
+                notes: notes.trim() || undefined,
+                terms: customTerms !== null && customTerms.trim() ? customTerms : undefined,
+            });
+            toast.success(`Đã lập hợp đồng ${created.contractNo}. Mời khách đọc và ký.`);
+            router.push(`/employee/contracts?contractId=${created.id}`);
+        } catch (err) {
+            toast.error(apiErrorMessage(err, "Lập hợp đồng thất bại"));
             setSubmitting(false);
         }
     }
 
-    if (loading) {
+    if (loadError) return <p className="p-6 text-rose-300">{loadError}</p>;
+    if (!booking) {
         return (
-            <div className="p-6 text-gray-200">
-                <p>Đang tải thông tin booking...</p>
+            <div className="mx-auto max-w-4xl space-y-3 p-6" aria-busy="true">
+                <div className="h-8 w-64 animate-pulse rounded bg-slate-800" />
+                <div className="h-48 animate-pulse rounded bg-slate-900" />
             </div>
         );
     }
 
-    if (error) {
-        return (
-            <div className="p-6 text-red-400">
-                {error}
-            </div>
-        );
-    }
+    const cu = booking.customer ?? {};
+    const v = booking.vehicle ?? {};
+    const missing = [!cu.nationalId && "số CCCD", !cu.driverLicenseNo && "số bằng lái", !cu.address && "địa chỉ"].filter(Boolean);
+    const input =
+        "mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-slate-100 focus:border-cyan-500 focus:outline-none";
 
     return (
-        <div className="p-6 text-gray-200 max-w-3xl">
-            <h1 className="text-2xl font-bold mb-4">
-                Tạo hợp đồng thuê xe
-            </h1>
+        <form onSubmit={submit} className="mx-auto max-w-4xl px-4 py-6 text-slate-200 sm:px-6">
+            <Link href="/employee/bookings" className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-slate-200">
+                <ArrowLeft className="h-4 w-4" /> Đơn đặt xe
+            </Link>
+            <h1 className="text-2xl font-bold text-white">Lập hợp đồng thuê xe</h1>
+            <p className="mt-1 text-sm text-slate-400">
+                Đơn <span className="font-mono text-slate-200">{booking.bookingCode}</span>. Ngày thuê, xe và giá lấy từ đơn đặt xe; hợp đồng lập xong ở trạng thái Chờ ký.
+            </p>
 
-            <div className="bg-slate-900 border border-slate-700 rounded-xl p-4 mb-6 text-sm space-y-1">
-                <p>
-                    <b>Mã booking:</b> {booking?.bookingCode} ({bookingId})
+            {blocked && (
+                <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2 text-sm text-amber-200">
+                    Đơn đang ở trạng thái {blocked}, không lập được hợp đồng. Chỉ đơn Chờ xác nhận hoặc Đã xác nhận mới lập được.
                 </p>
-                <p>
-                    <b>Khách hàng:</b> {booking?.customer?.fullName} - {booking?.customer?.phone}
+            )}
+            {missing.length > 0 && (
+                <p className="mt-4 rounded-lg border border-amber-500/30 bg-amber-950/20 px-3 py-2 text-sm text-amber-200">
+                    Hồ sơ khách còn thiếu {missing.join(", ")}. Hợp đồng vẫn lập được, nhưng nên bổ sung trước khi ký.
                 </p>
-                <p>
-                    <b>Xe:</b> {booking?.vehicle?.name} - {booking?.vehicle?.licensePlate}
-                </p>
+            )}
+
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+                <section className="rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-3">
+                    <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Bên thuê</h2>
+                    <dl className="divide-y divide-slate-800/70">
+                        <Row label="Họ tên">{cu.fullName}</Row>
+                        <Row label="Điện thoại">{cu.phone}</Row>
+                        <Row label="CCCD">{cu.nationalId}</Row>
+                        <Row label="Bằng lái">{cu.driverLicenseNo}</Row>
+                    </dl>
+                </section>
+                <section className="rounded-xl border border-slate-800 bg-slate-900/50 px-4 py-3">
+                    <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">Xe và thời hạn</h2>
+                    <dl className="divide-y divide-slate-800/70">
+                        <Row label="Xe">
+                            {v.name} <span className="font-mono text-slate-400">{v.licensePlate}</span>
+                        </Row>
+                        <Row label="Nhận xe">{fmtDateTime(booking.pickupDate)}</Row>
+                        <Row label="Trả xe">{fmtDateTime(booking.returnDate)}</Row>
+                        <Row label="Tổng giá trị">
+                            <span className="font-semibold text-white">{vnd(total)}</span>
+                            <span className="block text-xs text-slate-500">
+                                {rentalDays(booking.pickupDate, booking.returnDate)} ngày
+                                {booking.discountAmount > 0 ? `, đã giảm ${vnd(booking.discountAmount)}` : ""}
+                            </span>
+                        </Row>
+                    </dl>
+                </section>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 bg-slate-900 border border-slate-700 rounded-xl p-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label className="block text-sm text-gray-300 mb-1">
-                            Ngày bắt đầu hợp đồng <span className="text-red-400">*</span>
-                        </label>
-                        <input
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => {
-                                setStartDate(e.target.value);
-                                if (errors.startDate) {
-                                    setErrors({ ...errors, startDate: "" });
-                                }
-                            }}
-                            className={`w-full rounded-lg bg-slate-800 border px-3 py-2 text-sm text-gray-100 ${
-                                errors.startDate ? "border-red-500" : "border-slate-600"
-                            }`}
-                        />
-                        {errors.startDate && (
-                            <p className="mt-1 text-xs text-red-400">{errors.startDate}</p>
-                        )}
-                    </div>
-                    <div>
-                        <label className="block text-sm text-gray-300 mb-1">
-                            Ngày kết thúc hợp đồng <span className="text-red-400">*</span>
-                        </label>
-                        <input
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => {
-                                setEndDate(e.target.value);
-                                if (errors.endDate) {
-                                    setErrors({ ...errors, endDate: "" });
-                                }
-                            }}
-                            min={startDate || undefined}
-                            className={`w-full rounded-lg bg-slate-800 border px-3 py-2 text-sm text-gray-100 ${
-                                errors.endDate ? "border-red-500" : "border-slate-600"
-                            }`}
-                        />
-                        {errors.endDate && (
-                            <p className="mt-1 text-xs text-red-400">{errors.endDate}</p>
-                        )}
-                    </div>
-                </div>
-
-                <div>
-                    <label className="block text-sm text-gray-300 mb-1">
-                        Tổng tiền hợp đồng <span className="text-red-400">*</span>
-                    </label>
+            <section className="mt-4 space-y-4 rounded-xl border border-slate-800 bg-slate-900/50 p-4">
+                <label className="block max-w-sm text-sm">
+                    <span className="text-slate-300">Tiền đặt cọc (đ)</span>
                     <input
                         type="number"
-                        value={totalAmount}
-                        onChange={(e) => {
-                            setTotalAmount(e.target.value);
-                            if (errors.totalAmount) {
-                                setErrors({ ...errors, totalAmount: "" });
-                            }
-                        }}
-                        min="0"
-                        step="1000"
-                        className={`w-full rounded-lg bg-slate-800 border px-3 py-2 text-sm text-gray-100 ${
-                            errors.totalAmount ? "border-red-500" : "border-slate-600"
-                        }`}
+                        min={0}
+                        step={1000}
+                        value={deposit}
+                        onChange={(e) => setDeposit(e.target.value)}
+                        aria-invalid={!!depositError}
+                        className={`${input} tabular-nums aria-[invalid=true]:border-rose-500`}
                     />
-                    {errors.totalAmount && (
-                        <p className="mt-1 text-xs text-red-400">{errors.totalAmount}</p>
-                    )}
-                    <p className="mt-1 text-xs text-slate-500">
-                        Lưu ý: Tiền đặt cọc sẽ được tạo riêng sau khi có hợp đồng
-                    </p>
-                </div>
+                    <span className={`mt-1 block text-xs ${depositError ? "text-rose-300" : "text-slate-500"}`}>
+                        {depositError ??
+                            `${total ? Math.round((depositNum / total) * 100) : 0}% tổng giá trị (mặc định ${depositPercent}%). Thu khi giao xe.`}
+                    </span>
+                </label>
 
-                <div>
-                    <label className="block text-sm text-gray-300 mb-1">
-                        Điều khoản hợp đồng <span className="text-red-400">*</span>
-                    </label>
-                    <textarea
-                        value={terms}
-                        onChange={(e) => {
-                            setTerms(e.target.value);
-                            if (errors.terms) {
-                                setErrors({ ...errors, terms: "" });
-                            }
-                        }}
-                        rows={4}
-                        className={`w-full rounded-lg bg-slate-800 border px-3 py-2 text-sm text-gray-100 ${
-                            errors.terms ? "border-red-500" : "border-slate-600"
-                        }`}
-                    />
-                    {errors.terms && (
-                        <p className="mt-1 text-xs text-red-400">{errors.terms}</p>
-                    )}
-                </div>
-
-                <div>
-                    <label className="block text-sm text-gray-300 mb-1">Ghi chú</label>
+                <label className="block text-sm">
+                    <span className="text-slate-300">Thỏa thuận khác (không bắt buộc)</span>
                     <textarea
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
-                        rows={3}
-                        className="w-full rounded-lg bg-slate-800 border border-slate-600 px-3 py-2 text-sm text-gray-100"
+                        rows={2}
+                        maxLength={2000}
+                        placeholder="VD: Giao xe tận nơi tại 45 Lê Lợi, phí 200.000 đ; khách được đi tối đa 300 km/ngày."
+                        className={input}
                     />
+                </label>
+
+                <div>
+                    <div className="flex items-center justify-between text-sm">
+                        <span className="text-slate-300">Điều khoản</span>
+                        <button
+                            type="button"
+                            onClick={() => setCustomTerms((t) => (t === null ? defaultTerms : null))}
+                            className="bg-transparent text-xs text-cyan-300 hover:text-cyan-200"
+                        >
+                            {customTerms === null ? "Tùy chỉnh cho hợp đồng này" : "Dùng điều khoản mặc định"}
+                        </button>
+                    </div>
+                    {customTerms === null ? (
+                        <p className="mt-1 text-sm text-slate-500">
+                            Dùng điều khoản mặc định (Điều 4–8: quyền và nghĩa vụ hai bên, phụ phí, chấm dứt, điều khoản chung). Admin chỉnh mẫu ở Cài đặt › Hợp đồng.
+                        </p>
+                    ) : (
+                        <textarea
+                            value={customTerms}
+                            onChange={(e) => setCustomTerms(e.target.value)}
+                            rows={14}
+                            className={`${input} font-mono text-xs leading-relaxed`}
+                        />
+                    )}
                 </div>
+            </section>
 
-                {success && (
-                    <p className="text-sm text-emerald-400">{success}</p>
-                )}
-
-                {error && (
-                    <p className="text-sm text-red-400">{error}</p>
-                )}
-
-                <div className="mt-4 flex gap-3">
-                    <button
-                        type="submit"
-                        disabled={submitting || Object.keys(errors).length > 0}
-                        className="px-4 py-2 bg-blue-600 hover:bg-blue-500 disabled:bg-blue-900 disabled:cursor-not-allowed text-white rounded-lg text-sm"
-                    >
-                        {submitting ? "Đang lưu..." : "Lưu hợp đồng"}
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => router.back()}
-                        className="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm"
-                    >
-                        Quay lại
-                    </button>
-                </div>
-            </form>
-        </div>
+            <div className="mt-6 flex items-center justify-end gap-3">
+                <Link href="/employee/bookings" className="rounded-lg px-4 py-2 text-sm text-slate-300 hover:bg-slate-800">
+                    Hủy
+                </Link>
+                <button
+                    type="submit"
+                    disabled={submitting || !!depositError || !!blocked}
+                    className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                    <FileText className="h-4 w-4" /> {submitting ? "Đang lập…" : "Lập hợp đồng"}
+                </button>
+            </div>
+        </form>
     );
 }
 
 export default function CreateContractPage() {
     return (
-        <Suspense fallback={<div>Loading...</div>}>
+        <Suspense fallback={null}>
             <CreateContractContent />
         </Suspense>
     );

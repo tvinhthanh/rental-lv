@@ -34,12 +34,17 @@ export class HandoverService {
     async create(dto: CreateHandoverDto, actorId?: string) {
         const booking = await this.prisma.booking.findUnique({
             where: { id: dto.bookingId },
-            include: { deposit: true }
+            include: { deposit: true, contract: { select: { status: true } } }
         });
         if (!booking) throw new NotFoundException('Booking not found');
 
         if (booking.status !== 'CONTRACTED') {
             throw new BadRequestException('Booking must be CONTRACTED before handover');
+        }
+
+        // The car leaves only on a contract both parties signed.
+        if (booking.contract?.status !== 'SIGNED') {
+            throw new BadRequestException('Hợp đồng phải được hai bên ký trước khi giao xe');
         }
 
         if (!booking.deposit) {

@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { ContractService } from '../contact/contract.service';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateInvoiceDto } from './dto/create-invoice.dto';
@@ -295,6 +296,7 @@ export class BillingService {
           where: { id: updated.bookingId, status: { notIn: ['COMPLETED', 'CANCELLED'] } },
           data: { status: 'COMPLETED' },
         });
+        await ContractService.syncWithBooking(tx, updated.bookingId, 'COMPLETED');
       }
     }
     return updated;

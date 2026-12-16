@@ -78,6 +78,9 @@ tr:hover td {
   outline: none !important;
 }
 
+/* Inputs with an icon inside on the left (same specificity as above, declared later so it wins). */
+:root input.has-leading-icon.has-leading-icon { padding-left: 2.25rem !important; }
+
 .input-dark:focus, input[type="text"]:focus, input[type="email"]:focus, input[type="password"]:focus, input[type="search"]:focus, select:focus, textarea:focus {
   border-color: #22d3ee !important;
   box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15) !important;

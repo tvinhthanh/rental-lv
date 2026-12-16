@@ -4,10 +4,12 @@ import { BookingController } from './booking.controller';
 import { NotificationModule } from '../notification/notification.module';
 import { BullModule } from '@nestjs/bull';
 import { BookingProcessor } from './booking.processor';
+import { ContractModule } from '../contact/contract.module';
 
 @Module({
     imports: [
         forwardRef(() => NotificationModule),
+        ContractModule,
         BullModule.registerQueue({
             name: 'booking-queue',
         }),

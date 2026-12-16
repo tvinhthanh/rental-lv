@@ -19,11 +19,11 @@ export class PaymentGatewayController {
   @Post('stripe/create-intent')
   @Authenticated()
   async createPaymentIntent(
-    @Body() body: { invoiceId: string; amount?: number; currency?: string },
+    @Body() body: { invoiceId: string; amount?: number },
     @CurrentUser() user: AuthUser,
   ) {
     await this.access.assertOwnsInvoice(user, body.invoiceId);
-    return this.paymentGatewayService.createPaymentIntent(body.invoiceId, body.amount, body.currency || 'vnd');
+    return this.paymentGatewayService.createPaymentIntent(body.invoiceId, body.amount);
   }
 
   /** Webhook endpoint cho Stripe (xác thực bằng chữ ký, không dùng JWT). */

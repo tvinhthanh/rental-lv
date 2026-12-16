@@ -71,15 +71,19 @@ export class PaymentGatewayService {
    * Tạo Payment Intent cho số tiền còn nợ của hoá đơn (tính ở server).
    * `amount` chỉ để trả một phần và không được vượt quá số còn nợ.
    */
-  async createPaymentIntent(invoiceId: string, amount: number | undefined, currency = 'vnd') {
+  async createPaymentIntent(invoiceId: string, amount: number | undefined) {
     const stripe = this.client;
-    currency = currency.toLowerCase();
+    // Invoices are in VND. The currency used to come from the request body, so an intent could be
+    // created in another currency while the webhook still booked the amount as VND.
+    const currency = 'vnd';
 
     const invoice = await this.prisma.invoice.findUnique({ where: { id: invoiceId } });
     if (!invoice) throw new NotFoundException('Invoice not found');
     if (invoice.status === 'PAID' || invoice.status === 'CANCELLED') {
       throw new BadRequestException(`Invoice is ${invoice.status}`);
     }
+
+    await this.retirePendingIntents(invoiceId);
 
     const outstanding = invoice.totalAmount - (await this.billing.paidAmount(this.prisma, invoiceId));
     if (outstanding <= 0) throw new BadRequestException('Nothing left to pay');
@@ -108,6 +112,26 @@ export class PaymentGatewayService {
     });
 
     return { clientSecret: paymentIntent.client_secret, paymentIntentId: paymentIntent.id, amount: charge };
+  }
+
+  /**
+   * Before a new intent: the outstanding amount only counts SUCCESS payments, so every earlier
+   * intent still PENDING could be paid as well and the invoice charged twice. Intents the customer
+   * already paid (or is paying) block a new one; unpaid ones are cancelled at Stripe and here.
+   */
+  private async retirePendingIntents(invoiceId: string) {
+    const pending = await this.prisma.payment.findMany({
+      where: { invoiceId, method: 'STRIPE', status: 'PENDING', referenceNo: { not: null } },
+      select: { id: true, referenceNo: true },
+    });
+    for (const p of pending) {
+      const pi = await this.client.paymentIntents.retrieve(p.referenceNo!);
+      if (['succeeded', 'processing', 'requires_capture'].includes(pi.status)) {
+        throw new BadRequestException('A payment for this invoice is already being processed. Please wait a moment and reload.');
+      }
+      if (pi.status !== 'canceled') await this.cancelIntent(pi.id);
+      await this.prisma.payment.updateMany({ where: { id: p.id, status: 'PENDING' }, data: { status: 'CANCELLED' } });
+    }
   }
 
   async verifyWebhook(signature: string, body: string): Promise<Stripe.Event> {
@@ -157,13 +181,32 @@ export class PaymentGatewayService {
       return;
     }
 
-    await this.prisma.$transaction(async (tx) => {
+    const received = fromMinor(pi.amount_received, pi.currency);
+    const overpaid = await this.prisma.$transaction(async (tx) => {
+      const invoice = await tx.invoice.findUnique({ where: { id: invoiceId } });
+      const paidBefore = await this.billing.paidAmount(tx, invoiceId);
+      // Payment rows we never created (or already handled) are not counted again. A CANCELLED row
+      // is an intent we tried to cancel that the customer managed to pay anyway: count it too.
       const { count } = await tx.payment.updateMany({
-        where: { referenceNo: pi.id, status: 'PENDING' },
-        data: { status: 'SUCCESS', paidAt: new Date(), amount: fromMinor(pi.amount_received, pi.currency) },
+        where: { referenceNo: pi.id, status: { in: ['PENDING', 'CANCELLED'] } },
+        data: { status: 'SUCCESS', paidAt: new Date(), amount: received },
       });
-      if (count) await this.billing.recalcInvoiceTotals(invoiceId, tx);
+      if (!count) return 0;
+      await this.billing.recalcInvoiceTotals(invoiceId, tx);
+      if (!invoice || invoice.status === 'CANCELLED') return received;
+      return Math.max(0, Math.min(received, paidBefore + received - invoice.totalAmount));
     });
+
+    // Last line of defence against charging twice: give back whatever went over the amount due.
+    // The charge.refunded webhook then records the refund as a negative payment.
+    if (overpaid > 0) {
+      this.logger.warn(`Invoice ${invoiceId} overpaid by ${overpaid} via ${pi.id}; refunding the excess`);
+      try {
+        await this.client.refunds.create({ payment_intent: pi.id, amount: toMinor(overpaid, pi.currency) });
+      } catch (err: any) {
+        this.logger.error(`Automatic refund of ${overpaid} for ${pi.id} failed: ${err?.message ?? err}. Refund it by hand.`);
+      }
+    }
   }
 
   private async handlePaymentFailed(pi: Stripe.PaymentIntent) {

@@ -27,6 +27,16 @@ export class SettingsService {
         siteDescription: 'Car Rental Platform',
         siteLogo: '',
         favicon: '',
+        // Contract (printed as Party A; empty terms = built-in template)
+        companyName: '',
+        companyAddress: '',
+        companyPhone: '',
+        companyEmail: '',
+        companyTaxCode: '',
+        companyRepresentative: '',
+        companyRepresentativeTitle: '',
+        contractTerms: '',
+        contractDepositPercent: 30,
     };
 
     async getSettings() {

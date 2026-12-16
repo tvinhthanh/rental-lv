@@ -20,11 +20,19 @@ export class BookingProcessor {
 
         try {
             const booking = await this.prisma.booking.findUnique({
-                where: { id: bookingId }
+                where: { id: bookingId },
+                include: { deposit: { select: { id: true } } }
             });
 
             if (!booking) {
                 this.logger.warn(`Booking with ID ${bookingId} not found. Skipping auto-cancel.`);
+                return;
+            }
+
+            // The hold timeout is for bookings nobody paid for. Once a deposit is taken the customer
+            // has paid, so cancelling would leave their money held on a dead booking.
+            if (booking.deposit) {
+                this.logger.log(`Booking ID ${bookingId} has a deposit. Not auto-cancelling.`);
                 return;
             }
 

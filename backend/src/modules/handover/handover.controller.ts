@@ -1,25 +1,30 @@
-import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
+import { Staff } from '@/common/access/decorators';
+import { AccessService, AuthUser } from '@/common/access/access';
 import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { HandoverService } from './handover.service';
 import { CreateHandoverDto } from './dto/create-handover.dto';
 
 @Staff()
 @Controller('handover')
 export class HandoverController {
-    constructor(private service: HandoverService) { }
+    constructor(private service: HandoverService, private access: AccessService) { }
 
     @Get('branch/:branchId')
-    findByBranch(@Param('branchId') branchId: string) {
+    async findByBranch(@Param('branchId') branchId: string, @CurrentUser() user: AuthUser) {
+        await this.access.assertStaffBranch(user, branchId);
         return this.service.findByBranch(branchId);
     }
 
     @Get(':bookingId')
-    findByBooking(@Param('bookingId') bookingId: string) {
+    async findByBooking(@Param('bookingId') bookingId: string, @CurrentUser() user: AuthUser) {
+        await this.access.assertBookingInStaffBranch(user, bookingId);
         return this.service.findByBooking(bookingId);
     }
 
     @Post()
-    create(@Body() dto: CreateHandoverDto) {
-        return this.service.create(dto);
+    async create(@Body() dto: CreateHandoverDto, @CurrentUser() user: AuthUser) {
+        await this.access.assertBookingInStaffBranch(user, dto.bookingId);
+        return this.service.create(dto, user.id);
     }
 }

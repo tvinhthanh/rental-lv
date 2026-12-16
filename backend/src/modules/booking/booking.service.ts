@@ -21,8 +21,24 @@ const CONTRACT_SUMMARY = {
     totalAmount: true, depositAmount: true, signedAt: true, signedBy: true, createdAt: true,
 } satisfies Prisma.ContractSelect;
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Vehicle states that cannot be rented out. */
-const UNRENTABLE_VEHICLE_STATUSES = ['MAINTENANCE', 'INACTIVE', 'RETIRED', 'SOLD'];
+/**
+ * Vehicle states that cannot be rented out. A blacklist rather than "AVAILABLE only": RENTED is a
+ * status staff set by hand while a car is out, and the car stays bookable for dates no booking covers
+ * (overlap is checked against bookings). UNAVAILABLE is shown to customers as "Hết xe"/"Không khả dụng".
+ */
+const UNRENTABLE_VEHICLE_STATUSES = ['UNAVAILABLE', 'MAINTENANCE', 'INACTIVE', 'RETIRED', 'SOLD'];
+/** A pickup this far in the past is still accepted (clock skew, form filled in slowly). */
+const PICKUP_PAST_SLACK_MS = 15 * 60 * 1000;
+/** Vietnam has one time zone and no daylight saving: UTC+7 all year. */
+const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+/** PENDING bookings with no deposit are cancelled after this long (Bull job and the sweep). */
+export const PENDING_HOLD_MS = 30 * 60 * 1000;
+const OBJECT_ID = /^[0-9a-f]{24}$/i;
+
+/** Calendar day (YYYY-MM-DD) of an instant in Asia/Ho_Chi_Minh. */
+function vnDay(d: Date) {
+    return new Date(d.getTime() + VN_OFFSET_MS).toISOString().slice(0, 10);
+}
 
 @Injectable()
 export class BookingService {
@@ -78,7 +94,38 @@ export class BookingService {
         return !overlapping;
     }
 
-    //  AUTO CALCULATE PRICE 
+    /**
+     * Pickup branch is where the car is: it must match the vehicle's branch (taken from the vehicle when
+     * not given). A booking filed under another branch went to staff who do not have the car.
+     * A return branch, when given, must exist.
+     */
+    private async resolveBranches(
+        vehicleId: string,
+        branchId: string | undefined,
+        returnBranchId: string | undefined,
+        db: Tx | PrismaService = this.prisma,
+    ) {
+        if (!OBJECT_ID.test(vehicleId)) throw new BadRequestException('Mã xe không hợp lệ');
+        const vehicle = await db.vehicle.findUnique({ where: { id: vehicleId }, select: { branchId: true } });
+        if (!vehicle) throw new NotFoundException('Vehicle not found');
+        if (branchId && branchId !== vehicle.branchId) {
+            throw new BadRequestException('Chi nhánh nhận xe phải là chi nhánh đang giữ xe');
+        }
+        if (returnBranchId) {
+            const exists = OBJECT_ID.test(returnBranchId)
+                && await db.branch.findUnique({ where: { id: returnBranchId }, select: { id: true } });
+            if (!exists) throw new BadRequestException('Chi nhánh trả xe không tồn tại');
+        }
+        return vehicle.branchId;
+    }
+
+    private assertPickupNotPast(pickup: Date) {
+        if (pickup.getTime() < Date.now() - PICKUP_PAST_SLACK_MS) {
+            throw new BadRequestException('Ngày nhận xe không được ở trong quá khứ');
+        }
+    }
+
+    //  AUTO CALCULATE PRICE
     /** Whole days × daily rate. The vehicle's own override rate wins over its price list when enabled. */
     async calcPrice(vehicleId: string, pickup: Date, rt: Date, db: Tx | PrismaService = this.prisma) {
         const vehicle = await db.vehicle.findUnique({ where: { id: vehicleId }, include: { priceList: true } });
@@ -273,6 +320,8 @@ export class BookingService {
             const rt = new Date(dto.returnDate);
 
             if (pickup >= rt) throw new BadRequestException('Invalid pickup/return date');
+            this.assertPickupNotPast(pickup);
+            const branchId = await this.resolveBranches(dto.vehicleId, dto.branchId, dto.returnBranchId);
 
             if (!dto.customerId) throw new BadRequestException('customerId is required');
             // Kiểm tra thông tin khách hàng - bắt buộc có số bằng lái
@@ -324,8 +373,8 @@ export class BookingService {
                         bookingCode: this.generateBookingCode(),
                         customerId: customer.id,
                         vehicleId: dto.vehicleId,
-                        branchId: dto.branchId,
-                        returnBranchId: dto.returnBranchId,
+                        branchId,
+                        returnBranchId: dto.returnBranchId || undefined,
                         pickupDate: pickup,
                         returnDate: rt,
                         baseAmount,
@@ -344,13 +393,13 @@ export class BookingService {
             this.bookingQueue.add(
                 'auto-cancel',
                 { bookingId: booking.id },
-                { delay: 30 * 60 * 1000 } // 30 minutes
+                { delay: PENDING_HOLD_MS } // 30 minutes; PendingBookingSweeper covers it when Redis is down
             ).catch(err => {
                 console.error('Failed to add booking auto-cancel job:', err);
             });
 
             // Send notification to customer and employees (async, non-blocking)
-            this.sendBookingNotification(customer.id, dto.branchId, booking.bookingCode, booking.id).catch(err => {
+            this.sendBookingNotification(customer.id, branchId, booking.bookingCode, booking.id).catch(err => {
                 console.error('Failed to send booking notification:', err);
             });
 
@@ -364,7 +413,7 @@ export class BookingService {
         customerId: string,
         branchId: string,
         bookingCode: string,
-        bookingId: string
+        _bookingId: string
     ) {
         try {
             if (!this.notificationGateway) return;
@@ -416,7 +465,16 @@ export class BookingService {
         const pickup = dto.pickupDate ? new Date(dto.pickupDate) : before.pickupDate;
         const rt = dto.returnDate ? new Date(dto.returnDate) : before.returnDate;
         if (pickup >= rt) throw new BadRequestException('Invalid pickup/return date');
+        // Only a pickup being moved must be in the future; an untouched past pickup (ongoing booking) is fine.
+        if (dto.pickupDate && pickup.getTime() !== before.pickupDate.getTime()) this.assertPickupNotPast(pickup);
         const vehicleId = dto.vehicleId ?? before.vehicleId;
+
+        // Pickup branch follows the car. Re-checked when the car or a branch changes.
+        let branchId: string | undefined;
+        if (dto.vehicleId || dto.branchId || dto.returnBranchId) {
+            const vehicleBranch = await this.resolveBranches(vehicleId, dto.branchId, dto.returnBranchId || undefined);
+            if (vehicleBranch !== before.branchId) branchId = vehicleBranch;
+        }
 
         // A signed contract is what the customer agreed to: its dates, car and price cannot move under it.
         const changesTerms = !!(dto.pickupDate || dto.returnDate || dto.vehicleId || dto.discountAmount !== undefined || dto.promotionId !== undefined);
@@ -454,7 +512,8 @@ export class BookingService {
                 where: { id },
                 data: {
                     vehicleId,
-                    returnBranchId: dto.returnBranchId,
+                    branchId,
+                    returnBranchId: dto.returnBranchId || undefined,
                     pickupDate: pickup,
                     returnDate: rt,
                     note: dto.note,
@@ -532,6 +591,51 @@ export class BookingService {
     }
 
     /**
+     * Cancels a booking whose hold ran out: still PENDING and no deposit taken. Used by the Bull
+     * job and by PendingBookingSweeper, so both free the promotion, settle the invoice and cancel
+     * the contract like cancel() does. Safe to run twice or concurrently: the update only matches a
+     * PENDING booking, and the deposit check is inside the same transaction.
+     * Returns true when this call cancelled it.
+     */
+    async autoCancelUnpaid(bookingId: string, source: string) {
+        const reason = 'Tự động hủy do quá thời gian giữ xe/chưa đặt cọc.';
+        const followUp = await this.prisma.$transaction(async (tx) => {
+            const booking = await tx.booking.findUnique({
+                where: { id: bookingId },
+                select: { status: true, promotionId: true, deposit: { select: { id: true } } },
+            });
+            // Once a deposit is taken the customer has paid; cancelling would strand their money.
+            if (!booking || booking.status !== 'PENDING' || booking.deposit) return null;
+
+            const { count } = await tx.booking.updateMany({
+                where: { id: bookingId, status: 'PENDING' },
+                data: { status: 'CANCELLED', cancelReason: reason },
+            });
+            if (count !== 1) return null;
+            await this.releasePromotion(tx, booking.promotionId);
+            const money = await this.settleCancelledBookingMoney(tx, bookingId);
+            const contractId = await ContractService.syncWithBooking(tx, bookingId, 'CANCELLED');
+            return { ...money, contractId };
+        });
+        if (!followUp) return false;
+
+        await this.audit.log(null, 'CANCEL', 'Booking', bookingId, { reason: `Tự động hủy (${source})`, before: 'PENDING', ...followUp });
+        if (followUp.contractId) this.contracts.refreshPdfLater(followUp.contractId);
+        return true;
+    }
+
+    /** PENDING bookings older than the hold time with no deposit (for the sweep). */
+    async findExpiredPendingIds(limit = 200) {
+        const rows = await this.prisma.booking.findMany({
+            where: { status: 'PENDING', createdAt: { lt: new Date(Date.now() - PENDING_HOLD_MS) }, deposit: { is: null } },
+            select: { id: true },
+            orderBy: { createdAt: 'asc' },
+            take: limit,
+        });
+        return rows.map((r) => r.id);
+    }
+
+    /**
      * Money left on a cancelled booking. A deposit with a balance becomes PENDING_REFUND so staff
      * see it must be paid back (it used to stay HELD with nothing pointing at it). An invoice with
      * no successful payment is voided; one with payments is left as is for a refund.
@@ -592,73 +696,54 @@ export class BookingService {
         return this.prisma.booking.delete({ where: { id } });
     }
 
-    // booking.service.ts
-
+    /**
+     * Days a car is taken, as calendar days in Asia/Ho_Chi_Minh (they were UTC days, so a pickup
+     * before 07:00 showed as busy from the day before). Ranges are half-open like the overlap check:
+     * the return day is not listed, since a new pickup at or after the return time is accepted.
+     * `start`/`end` stay day strings for the date picker; `startAt`/`endAt` give the exact times.
+     */
     async getDateAvailable(vehicleId: string) {
         const bookings = await this.prisma.booking.findMany({
             where: {
                 vehicleId,
                 status: { in: BookingService.ACTIVE_STATUSES },
+                returnDate: { gt: new Date() },
             },
-            select: {
-                pickupDate: true,
-                returnDate: true,
-            },
-            orderBy: { pickupDate: "asc" }
+            select: { pickupDate: true, returnDate: true },
+            orderBy: { pickupDate: 'asc' },
         });
 
-        if (!bookings.length) {
-            return {
-                vehicleId,
-                unavailableRanges: [],
-                dates: [],
-            };
-        }
-
-        // Convert từng range
-        const ranges = bookings.map((b: any) => ({
-            start: b.pickupDate,
-            end: b.returnDate
-        }));
-
-        // Gom ranges bị overlap thành 1 block
-        const merged = [];
-        let current = ranges[0];
-
-        for (let i = 1; i < ranges.length; i++) {
-            const next = ranges[i];
-
-            // Nếu overlap → merge
-            if (next.start <= current.end) {
-                current.end = new Date(
-                    Math.max(current.end.getTime(), next.end.getTime())
-                );
+        // Merge overlapping or touching bookings into one block.
+        const merged: { start: Date; end: Date }[] = [];
+        for (const b of bookings) {
+            const last = merged[merged.length - 1];
+            if (last && b.pickupDate <= last.end) {
+                if (b.returnDate > last.end) last.end = b.returnDate;
             } else {
-                merged.push(current);
-                current = next;
+                merged.push({ start: b.pickupDate, end: b.returnDate });
             }
         }
-        merged.push(current);
 
-        // Flatten thành list từng ngày (nếu FE cần)
-        const unavailableDates: string[] = [];
-
-        merged.forEach(range => {
-            const cursor = new Date(range.start);
-
-            while (cursor <= range.end) {
-                unavailableDates.push(new Date(cursor).toISOString().split("T")[0]);
-                cursor.setDate(cursor.getDate() + 1);
-            }
-        });
+        const dates = new Set<string>();
+        for (const range of merged) {
+            const endDay = vnDay(range.end);
+            let day = vnDay(range.start);
+            // The pickup day is always busy; then every day before the return day.
+            do {
+                dates.add(day);
+                day = new Date(Date.parse(day) + DAY_MS).toISOString().slice(0, 10);
+            } while (day < endDay);
+        }
 
         return {
             vehicleId,
-            unavailableRanges: merged.map(m => ({
-                start: m.start.toISOString().split("T")[0],
-                end: m.end.toISOString().split("T")[0],
+            unavailableRanges: merged.map((m) => ({
+                start: vnDay(m.start),
+                end: vnDay(m.end),
+                startAt: m.start.toISOString(),
+                endAt: m.end.toISOString(),
             })),
-            dates: unavailableDates
+            dates: [...dates],
         };
     }
 

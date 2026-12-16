@@ -1,6 +1,11 @@
 import { IsDateString, IsOptional, IsString, IsNumber, Min } from 'class-validator';
 
 export class UpdateBookingDto {
+    /** Pickup branch. Must be the vehicle's branch; follows the vehicle when omitted. */
+    @IsOptional()
+    @IsString()
+    branchId?: string;
+
     @IsOptional()
     @IsString()
     returnBranchId?: string;

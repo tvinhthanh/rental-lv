@@ -22,7 +22,8 @@ export class CustomerController {
     /** Customers who booked at this branch, newest booking first, with booking count and spend there. */
     @Get('branch/:branchId')
     @Staff()
-    byBranch(@Param('branchId') branchId: string, @Query('page') page?: string, @Query('limit') limit?: string) {
+    async byBranch(@Param('branchId') branchId: string, @CurrentUser() user: AuthUser, @Query('page') page?: string, @Query('limit') limit?: string) {
+        await this.access.assertStaffBranch(user, branchId);
         return this.service.findByBranch(branchId, { page, limit });
     }
 

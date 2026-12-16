@@ -10,9 +10,14 @@ export class CreateBookingDto {
     @IsString()
     vehicleId!: string;
 
-    @IsNotEmpty()
+    /**
+     * Pickup branch. Must be the vehicle's branch; taken from the vehicle when omitted (empty).
+     * Defaults to '' rather than undefined so the controller's staff-branch check keeps a string
+     * (it refuses an employee who sends none).
+     */
+    @IsOptional()
     @IsString()
-    branchId!: string;
+    branchId: string = '';
 
     @IsOptional()
     @IsString()

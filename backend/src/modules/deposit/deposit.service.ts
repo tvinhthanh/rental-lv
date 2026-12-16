@@ -96,12 +96,26 @@ export class DepositService {
     /**
      * Refund part of the remaining deposit. The update only matches if the deposit is unchanged
      * since we read it, so two concurrent refunds cannot both pass the balance check.
+     *
+     * Only once the car is back (return report exists) or the booking is closed (COMPLETED /
+     * CANCELLED): while the car is still out the deposit must stay to cover return surcharges.
+     * A cancelled booking's deposit is PENDING_REFUND; refunding the whole balance moves it to REFUNDED.
      */
     async refund(id: string, dto: RefundDepositDto, actorId?: string) {
         const amount = Math.round(dto.amount);
         const updated = await this.prisma.$transaction(async (tx) => {
             const deposit = await tx.deposit.findUnique({ where: { id } });
             if (!deposit) throw new NotFoundException('Deposit not found');
+
+            const booking = await tx.booking.findUnique({
+                where: { id: deposit.bookingId },
+                select: { status: true, returnReport: { select: { id: true } } },
+            });
+            const closed = booking?.status === 'COMPLETED' || booking?.status === 'CANCELLED';
+            if (!closed && !booking?.returnReport) {
+                throw new BadRequestException('Xe chưa được trả: chỉ hoàn cọc sau khi lập biên bản trả xe hoặc khi đơn đã hoàn tất / đã hủy');
+            }
+
             const remaining = deposit.totalAmount - deposit.usedAmount - deposit.refundedAmount;
             if (amount > remaining) throw new BadRequestException(`Refund exceeds remaining deposit (${remaining})`);
 

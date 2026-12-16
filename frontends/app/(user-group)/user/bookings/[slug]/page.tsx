@@ -32,6 +32,27 @@ import { useCustomer } from "@/hooks/useCustomer";
 import { getPlaceholderImage } from "@/lib/image-placeholder";
 import { promotionService } from "@/services/promotion.service";
 
+/**
+ * Calendar day of a picked date as the user sees it. toISOString() gave the UTC day, which in
+ * Vietnam is the day before for a date picked at local midnight.
+ */
+const ymd = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/**
+ * Pickup and return times sent for the picked days: the date alone, which the server reads as 07:00
+ * in Vietnam. If another rental ends later that same day, pickup moves to its return time
+ * (the server accepts a pickup at or after it).
+ */
+const rentalTimes = (start: Date, end: Date, ranges: any[]) => {
+    const startDay = ymd(start);
+    let pickupAt = new Date(startDay);
+    for (const r of ranges) {
+        if (r?.end === startDay && r.endAt && new Date(r.endAt) > pickupAt) pickupAt = new Date(r.endAt);
+    }
+    return { pickupAt, returnAt: new Date(ymd(end)) };
+};
+
 const isPromotionActive = (promo?: any) => {
     if (!promo) return false;
     if (promo.status && promo.status !== "ACTIVE") return false;
@@ -170,10 +191,7 @@ export default function BookingPage() {
     // DATE UTILITIES
     // ------------------------------------------------------------------
     // ⚡ Function để check xem một ngày có bị disable không
-    const isDateDisabled = (date: Date) => {
-        const dateStr = date.toISOString().split("T")[0];
-        return disabledDates.includes(dateStr);
-    };
+    const isDateDisabled = (date: Date) => disabledDates.includes(ymd(date));
 
     // ⚡ Function để filter dates trong DatePicker
     const filterDate = (date: Date) => {
@@ -186,6 +204,17 @@ export default function BookingPage() {
         
         // Không cho chọn các ngày đã được đặt
         return !isDateDisabled(date);
+    };
+
+    // Ngày trả: được trả đúng vào ngày bắt đầu của lượt thuê kế tiếp, miễn các ngày ở giữa còn trống.
+    const filterEndDate = (date: Date) => {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        if (date < today) return false;
+        if (!startDate) return !isDateDisabled(date);
+        const from = ymd(startDate);
+        const to = ymd(date);
+        return !disabledDates.some((d) => d >= from && d < to);
     };
 
     const handleStartDateChange = (date: Date | null) => {
@@ -272,37 +301,13 @@ export default function BookingPage() {
     const hasDateConflict = () => {
         if (!startDate || !endDate) return false;
 
-        // Check disabled dates
-        const hasDisabledDate = disabledDates.some(dateStr => {
-            const date = new Date(dateStr);
-            date.setHours(0, 0, 0, 0);
-            const start = new Date(startDate);
-            start.setHours(0, 0, 0, 0);
-            const end = new Date(endDate);
-            end.setHours(0, 0, 0, 0);
-            return date >= start && date <= end;
+        // Thời gian thuê là nửa mở [nhận, trả), giống kiểm tra ở server.
+        const { pickupAt, returnAt } = rentalTimes(startDate, endDate, unavailableRanges);
+        if (pickupAt >= returnAt) return true;
+        return unavailableRanges.some((range: any) => {
+            if (!range.startAt || !range.endAt) return false;
+            return pickupAt < new Date(range.endAt) && returnAt > new Date(range.startAt);
         });
-
-        if (hasDisabledDate) return true;
-
-        // Check unavailable ranges
-        const hasRangeConflict = unavailableRanges.some((range: any) => {
-            if (!range.startDate || !range.endDate) return false;
-            const rangeStart = new Date(range.startDate);
-            rangeStart.setHours(0, 0, 0, 0);
-            const rangeEnd = new Date(range.endDate);
-            rangeEnd.setHours(23, 59, 59, 999);
-            
-            const start = new Date(startDate);
-            start.setHours(0, 0, 0, 0);
-            const end = new Date(endDate);
-            end.setHours(23, 59, 59, 999);
-
-            // Check if ranges overlap
-            return (start <= rangeEnd && end >= rangeStart);
-        });
-
-        return hasRangeConflict;
     };
 
     // ------------------------------------------------------------------
@@ -330,13 +335,14 @@ export default function BookingPage() {
         setDateError(null);
 
         try {
+            const { pickupAt, returnAt } = rentalTimes(startDate, endDate, unavailableRanges);
             const payload = {
                 customerId: customer.id,
                 vehicleId: vehicle.id,
                 branchId: vehicle.branchId,
                 returnBranchId: vehicle.branchId,
-                pickupDate: startDate.toISOString().split("T")[0],
-                returnDate: endDate.toISOString().split("T")[0],
+                pickupDate: pickupAt.toISOString(),
+                returnDate: returnAt.toISOString(),
                 baseAmount: totalAmount,
                 discountAmount: selectedPromotion ? promoDiscount : 0,
                 ...(selectedPromotion
@@ -464,7 +470,7 @@ export default function BookingPage() {
                         <DatePicker
                             selected={endDate}
                             onChange={handleEndDateChange}
-                            filterDate={filterDate}
+                            filterDate={filterEndDate}
                             minDate={startDate || tomorrow}
                             dateFormat="dd/MM/yyyy"
                             placeholderText="Chọn ngày trả"
@@ -473,7 +479,7 @@ export default function BookingPage() {
                             wrapperClassName="w-full"
                             calendarClassName="bg-gray-800 border-gray-700"
                             dayClassName={(date) => {
-                                if (isDateDisabled(date)) {
+                                if (isDateDisabled(date) && !filterEndDate(date)) {
                                     return "rented-date-disabled";
                                 }
                                 if (startDate && date <= startDate) {

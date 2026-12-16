@@ -27,6 +27,7 @@ export class ContractController {
     constructor(
         private service: ContractService,
         private prisma: PrismaService,
+        private access: AccessService,
     ) { }
 
     /** Name printed as the staff member who drew the contract up. */
@@ -47,50 +48,59 @@ export class ContractController {
     }
 
     @Get('branch/:branchId')
-    findByBranch(@Param('branchId') branchId: string, @Query() q: ListContractsQuery) {
+    async findByBranch(@Param('branchId') branchId: string, @Query() q: ListContractsQuery, @CurrentUser() user: AuthUser) {
+        await this.access.assertStaffBranch(user, branchId);
         return this.service.findByBranch(branchId, q);
     }
 
     @Get('booking/:bookingId')
-    findByBooking(@Param('bookingId') bookingId: string) {
+    async findByBooking(@Param('bookingId') bookingId: string, @CurrentUser() user: AuthUser) {
+        await this.access.assertBookingInStaffBranch(user, bookingId);
         return this.service.findByBooking(bookingId);
     }
 
     /** The PDF built on the fly from the current data. */
     @Get(':id/pdf')
-    async pdf(@Param('id') id: string, @Res() res: Response) {
+    async pdf(@Param('id') id: string, @CurrentUser() user: AuthUser, @Res() res: Response) {
+        await this.access.assertContractInStaffBranch(user, id);
         const contract = await this.service.findOne(id);
         await sendPdf(this.service, res, id, contract.contractNo);
     }
 
     @Get(':id')
-    detail(@Param('id') id: string) {
+    async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+        await this.access.assertContractInStaffBranch(user, id);
         return this.service.findOne(id);
     }
 
     @Post()
     async create(@Body() dto: CreateContractDto, @CurrentUser() user: AuthUser) {
+        await this.access.assertBookingInStaffBranch(user, dto.bookingId);
         return this.service.create(dto, { id: user.id, name: await this.actorName(user) });
     }
 
     @Put(':id')
-    update(@Param('id') id: string, @Body() dto: UpdateContractDto, @CurrentUser() user: AuthUser) {
+    async update(@Param('id') id: string, @Body() dto: UpdateContractDto, @CurrentUser() user: AuthUser) {
+        await this.access.assertContractInStaffBranch(user, id);
         return this.service.update(id, dto, user.id);
     }
 
     @Patch(':id/sign')
-    sign(@Param('id') id: string, @Body() dto: SignContractDto, @CurrentUser() user: AuthUser) {
+    async sign(@Param('id') id: string, @Body() dto: SignContractDto, @CurrentUser() user: AuthUser) {
+        await this.access.assertContractInStaffBranch(user, id);
         return this.service.sign(id, dto, user.id);
     }
 
     @Patch(':id/status')
-    changeStatus(@Param('id') id: string, @Body() body: { status: string }, @CurrentUser() user: AuthUser) {
+    async changeStatus(@Param('id') id: string, @Body() body: { status: string }, @CurrentUser() user: AuthUser) {
+        await this.access.assertContractInStaffBranch(user, id);
         return this.service.changeStatus(id, body?.status, user.id);
     }
 
     /** Rebuild and store the PDF (after a settings change, or when the earlier upload failed). */
     @Post(':id/pdf')
-    async regeneratePdf(@Param('id') id: string) {
+    async regeneratePdf(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+        await this.access.assertContractInStaffBranch(user, id);
         await this.service.findOne(id);
         const result = await this.service.refreshPdf(id);
         return { ...result, contract: await this.service.findOne(id) };
@@ -98,7 +108,8 @@ export class ContractController {
 
     @Post(':id/attachment')
     @UseInterceptors(FileInterceptor('file'))
-    uploadAttachment(@Param('id') id: string, @UploadedFile() file: Express.Multer.File, @CurrentUser() user: AuthUser) {
+    async uploadAttachment(@Param('id') id: string, @UploadedFile() file: Express.Multer.File, @CurrentUser() user: AuthUser) {
+        await this.access.assertContractInStaffBranch(user, id);
         return this.service.attachFile(id, file, user.id);
     }
 

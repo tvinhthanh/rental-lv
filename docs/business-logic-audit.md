@@ -19,18 +19,18 @@ Ngày rà soát: 16/12/2026. Phạm vi: `backend/src/modules` (booking, contact/
 | 2 | Xóa hợp đồng của booking đã ký → booking kẹt, không tạo lại được hợp đồng | Nghiêm trọng | API — **đã sửa** |
 | 3 | Hủy booking đã nhận cọc → cọc vẫn "đang giữ", không có gì nhắc hoàn tiền | Nghiêm trọng | API + đọc code — **đã sửa** |
 | 4 | Stripe: một hóa đơn có thể bị thu tiền hai lần | Nghiêm trọng | Đọc code — **đã sửa** (chưa test với Stripe) |
-| 5 | Xe trạng thái `UNAVAILABLE` ("Hết xe") vẫn đặt được | Trung bình | API |
-| 6 | Đặt xe với ngày nhận trong quá khứ | Trung bình | API |
-| 7 | Chi nhánh nhận xe không cần khớp chi nhánh của xe | Trung bình | API |
+| 5 | Xe trạng thái `UNAVAILABLE` ("Hết xe") vẫn đặt được | Trung bình | API — **đã sửa** |
+| 6 | Đặt xe với ngày nhận trong quá khứ | Trung bình | API — **đã sửa** |
+| 7 | Chi nhánh nhận xe không cần khớp chi nhánh của xe | Trung bình | API — **đã sửa** |
 | 8 | Sửa booking sau khi ký hợp đồng → hợp đồng và PDF giữ số tiền, ngày cũ | Trung bình | API — **đã sửa** |
-| 9 | Hoàn toàn bộ cọc khi xe vẫn đang cho thuê | Trung bình | API |
-| 10 | Nhân viên không bị giới hạn theo chi nhánh | Trung bình (cần xác nhận thiết kế) | API |
-| 11 | Không có phí trả trễ; trả xe ở chi nhánh khác không cập nhật chi nhánh của xe | Nhỏ / thiếu nghiệp vụ | Đọc code |
-| 12 | Lịch ngày bận của xe lệch múi giờ và chặn cả ngày trả xe | Nhỏ | Đọc code |
+| 9 | Hoàn toàn bộ cọc khi xe vẫn đang cho thuê | Trung bình | API — **đã sửa** |
+| 10 | Nhân viên không bị giới hạn theo chi nhánh | Trung bình (cần xác nhận thiết kế) | API — **đã sửa** |
+| 11 | Không có phí trả trễ; trả xe ở chi nhánh khác không cập nhật chi nhánh của xe | Nhỏ / thiếu nghiệp vụ | Đọc code — **đã sửa** |
+| 12 | Lịch ngày bận của xe lệch múi giờ và chặn cả ngày trả xe | Nhỏ | Đọc code — **đã sửa** |
 | 13 | Hợp đồng: đổi trạng thái nhận chuỗi bất kỳ, ký được hợp đồng của booking đã hủy | Nhỏ | Đọc code — **đã sửa** |
 | 14 | Tiền tệ Stripe lấy từ phía client | Nhỏ | Đọc code — **đã sửa** |
-| 15 | Redis tắt → không có job tự hủy, booking chờ giữ xe mãi | Nhỏ | Đọc code |
-| 16 | Nhật ký audit của cọc, bàn giao, trả xe không ghi người thao tác | Nhỏ | Đọc code |
+| 15 | Redis tắt → không có job tự hủy, booking chờ giữ xe mãi | Nhỏ | Đọc code — **đã sửa** |
+| 16 | Nhật ký audit của cọc, bàn giao, trả xe không ghi người thao tác | Nhỏ | Đọc code — **đã sửa** |
 
 ---
 
@@ -192,7 +192,31 @@ Ngày rà soát: 16/12/2026. Phạm vi: `backend/src/modules` (booking, contact/
 
 | 8, 13 | Làm lại tính năng hợp đồng (xem mục dưới). | Có, bằng API và trình duyệt |
 
-Chưa sửa: mục 5, 6, 7, 9, 10, 11, 12, 15, 16.
+| 5, 6, 7, 12, 15 | Đặt xe (xem "Đợt sửa thứ hai"). | Có, bằng API |
+| 9, 11 | Cọc và trả xe. | Có, bằng API |
+| 10, 16 | Phân quyền theo chi nhánh, nhật ký ghi người thao tác. | Có, bằng API |
+
+Tất cả 16 mục đã sửa.
+
+### Đợt sửa thứ hai
+
+- **5**: xe `UNAVAILABLE` không đặt được nữa. Xe `RENTED` vẫn đặt được cho những ngày trống, vì lịch bận tính theo đơn đặt xe.
+- **6**: ngày nhận xe không được ở quá khứ (cho trừ hao 15 phút). Khi sửa đơn, chỉ kiểm tra nếu ngày nhận thay đổi.
+- **7**: chi nhánh nhận xe lấy theo xe; gửi chi nhánh khác thì báo lỗi. Chi nhánh trả xe phải tồn tại. Đổi xe sang chi nhánh khác thì đơn đi theo xe.
+- **9**: chỉ hoàn cọc khi đơn đã hoàn tất, đã hủy hoặc đã có biên bản trả xe.
+- **10**: nhân viên chỉ xem và thao tác được đơn, hợp đồng, cọc, bàn giao, trả xe, hóa đơn, bảo dưỡng của chi nhánh mình (đơn nhận hoặc trả ở chi nhánh đó). Admin không bị giới hạn. Nhân viên chưa được gán chi nhánh bị từ chối.
+- **11**: trả trễ quá 1 giờ (đổi được bằng cấu hình `lateReturnGraceHours`) thì tính phụ phí `LATE_RETURN` = số ngày trễ (làm tròn lên) × giá ngày, cộng vào hóa đơn. Xe chuyển sang chi nhánh trả xe, số km cập nhật theo biên bản.
+- **12**: lịch ngày bận tính theo giờ Việt Nam; ngày trả xe không bị chặn. Trang đặt xe của khách cũng gửi đúng ngày đã chọn (trước đây lệch một ngày do UTC) và kiểm tra trùng lịch theo giờ.
+- **15**: ngoài job Bull, có thêm vòng quét mỗi 5 phút hủy đơn chờ quá 30 phút chưa đặt cọc. Job Bull và vòng quét dùng chung một hàm hủy (trả lại khuyến mãi, xử lý tiền, hủy hợp đồng, ghi nhật ký).
+- **16**: cọc, chi tiết cọc, bàn giao, trả xe ghi người thao tác vào nhật ký.
+- **Thêm**: nút "Thanh toán tiền mặt" luôn bị từ chối (API bắt gửi `method`). Đã bỏ yêu cầu này ở route tiền mặt.
+
+**Kiểm tra cả luồng** bằng tài khoản nhân viên: đặt xe → xác nhận → lập hợp đồng → giao xe trước khi ký bị chặn → ký → cọc → giao xe → hoàn cọc khi xe đang thuê bị chặn → trả xe đúng hạn (không phí trễ) → thanh toán tiền mặt → đơn và hợp đồng chuyển Hoàn thành. Nhật ký cọc ghi đúng người thao tác.
+
+**Còn lại, chưa sửa:**
+- Đơn hoàn tất mà cọc còn dư không tự chuyển sang "Chờ hoàn cọc" như khi hủy đơn; cọc đã trừ hết vào hóa đơn vẫn hiện "Đang giữ cọc".
+- Danh sách cọc, hóa đơn theo chi nhánh chỉ lọc theo chi nhánh nhận xe; đơn trả ở chi nhánh khác mở được theo mã nhưng không hiện trong danh sách của chi nhánh trả.
+- `GET /payment-gateway/stripe/payment-intent/:id` chưa giới hạn theo chi nhánh.
 
 ### Làm lại tính năng hợp đồng
 

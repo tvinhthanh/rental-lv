@@ -11,11 +11,12 @@ import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
 export class BookingController {
     constructor(private service: BookingService, private access: AccessService) { }
 
-    /** Staff see all bookings; customers only their own. */
+    /** Admins see all bookings, employees their branch's, customers only their own. */
     @Get()
     @Authenticated()
     async list(@Query() query: BookingQueryDto, @CurrentUser() user: AuthUser) {
         query.customerId = await this.access.scopeCustomerId(user, query.customerId);
+        if (isStaff(user)) query.branchId = await this.access.scopeStaffBranchId(user, query.branchId);
         return this.service.findAll(query);
     }
 
@@ -28,12 +29,14 @@ export class BookingController {
     /** Paged, newest first. `status` takes a comma list, e.g. CONTRACTED,ONGOING. */
     @Get('branch/:branchId')
     @Staff()
-    getByBranch(
+    async getByBranch(
         @Param('branchId') branchId: string,
+        @CurrentUser() user: AuthUser,
         @Query('status') status?: string,
         @Query('page') page?: string,
         @Query('limit') limit?: string,
     ) {
+        await this.access.assertStaffBranch(user, branchId);
         return this.service.getByBranch(branchId, { status, page, limit });
     }
 
@@ -44,26 +47,32 @@ export class BookingController {
         return this.service.findOne(id);
     }
 
-    /** Customers book for themselves and cannot set their own discount. */
+    /** Customers book for themselves and cannot set their own discount; employees book at their own branch. */
     @Post()
     @Authenticated()
     async create(@Body() dto: CreateBookingDto, @CurrentUser() user: AuthUser) {
         if (!isStaff(user)) {
             dto.customerId = (await this.access.scopeCustomerId(user))!;
             delete dto.discountAmount;
+        } else {
+            // Employees open bookings for pickup at their own branch only (the pickup branch is the vehicle's).
+            await this.access.assertVehicleInStaffBranch(user, dto.vehicleId);
+            if (dto.branchId) await this.access.assertStaffBranch(user, dto.branchId);
         }
         return this.service.create(dto, user.id);
     }
 
     @Put(':id')
     @Staff()
-    update(@Param('id') id: string, @Body() dto: UpdateBookingDto, @CurrentUser() user: AuthUser) {
+    async update(@Param('id') id: string, @Body() dto: UpdateBookingDto, @CurrentUser() user: AuthUser) {
+        await this.access.assertBookingInStaffBranch(user, id);
         return this.service.update(id, dto, user.id);
     }
 
     @Patch(':id/status')
     @Staff()
-    changeStatus(@Param('id') id: string, @Body() body: { status: string }, @CurrentUser() user: AuthUser) {
+    async changeStatus(@Param('id') id: string, @Body() body: { status: string }, @CurrentUser() user: AuthUser) {
+        await this.access.assertBookingInStaffBranch(user, id);
         return this.service.changeStatus(id, body.status, user.id);
     }
 

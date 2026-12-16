@@ -11,7 +11,7 @@ import type { NextRequest } from "next/server";
 
 // Customer pages that need an account. The rest of /user (home, cars, contact, blog, membership
 // plans...) is public so visitors can browse and leave a call-back request.
-const CUSTOMER_PRIVATE = ["/user/bookings", "/user/invoices", "/user/profile"];
+const CUSTOMER_PRIVATE = ["/user/bookings", "/user/invoices", "/user/profile", "/user/reviews"];
 
 const startsWithSegment = (path: string, prefix: string) => path === prefix || path.startsWith(prefix + "/");
 
@@ -40,5 +40,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-    matcher: ["/admin/:path*", "/employee/:path*", "/user/bookings/:path*", "/user/invoices/:path*", "/user/profile/:path*"],
+    matcher: ["/admin/:path*", "/employee/:path*", "/user/bookings/:path*", "/user/invoices/:path*", "/user/profile/:path*", "/user/reviews/:path*"],
 };

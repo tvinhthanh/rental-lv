@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { MapPin, Phone, Facebook, Instagram, Youtube } from "lucide-react";
 import { useSettings } from "@/contexts/SettingsContext";
+import Logo from "@/components/common/logo";
 import { usePathname } from "next/navigation";
 
 export default function Footer() {
@@ -42,10 +43,8 @@ export default function Footer() {
                 <div className="flex flex-col space-y-6 sm:space-y-8 lg:space-y-0 lg:grid lg:grid-cols-12 lg:gap-6 mb-6 sm:mb-8">
                     {/* Row 1 Mobile / Column 1-3 Desktop: Logo & Description */}
                     <div className="space-y-3 sm:space-y-4 lg:col-span-3">
-                        <Link href="/" className="inline-block">
-                            <h3 className="text-xl sm:text-2xl font-bold bg-gradient-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent">
-                                {(siteInfo.name || "RENTAL SYSTEM").toUpperCase()}
-                            </h3>
+                        <Link href="/" className="flex max-w-full" aria-label={`${siteInfo.name || "Rental"} - Trang chủ`}>
+                            <Logo title={siteInfo.name || "Rental"} size="lg" />
                         </Link>
                         <p className="text-blue-100 text-xs sm:text-sm leading-relaxed">
                             {siteInfo.description || "Dịch vụ cho thuê xe chuyên nghiệp, uy tín. Đội xe đời mới, bảo hiểm đầy đủ, hỗ trợ 24/7."}
@@ -106,6 +105,16 @@ export default function Footer() {
                             <li>
                                 <Link href="/user/membership" className="text-blue-100 hover:text-cyan-300 transition text-sm">
                                     Gói thành viên
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/promotions" className="text-blue-100 hover:text-cyan-300 transition text-sm">
+                                    Khuyến mãi
+                                </Link>
+                            </li>
+                            <li>
+                                <Link href="/user/reviews" className="text-blue-100 hover:text-cyan-300 transition text-sm">
+                                    Đánh giá chuyến đi
                                 </Link>
                             </li>
                             <li>

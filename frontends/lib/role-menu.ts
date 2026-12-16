@@ -4,6 +4,8 @@ const CUSTOMER_MENU = [
     { label: "Đặt xe", href: "/user/bookings" },
     { label: "Blog", href: "/user/blog" },
     { label: "Membership", href: "/user/membership" },
+    { label: "Khuyến mãi", href: "/user/promotions" },
+    { label: "Đánh giá", href: "/user/reviews" },
     { label: "Hóa đơn", href: "/user/invoices" },
     { label: "Thông tin", href: "/user/profile" },
 ] as const;

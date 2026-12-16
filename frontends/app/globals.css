@@ -693,3 +693,18 @@ html.light [class*="drop-shadow-["] {
 /* Recharts writes the series colour inline on legend text; on a light page the bright
    series colours (e.g. #10b981) are ~2.3:1, so legend labels use the body text colour. */
 html.light .recharts-legend-item-text { color: #334155 !important; }
+
+/* Brand logo: own vars so the light-mode class remap never touches it */
+:root {
+  --logo-ink: #f1f5f9;
+  --logo-accent: #22d3ee;
+}
+html.light {
+  --logo-ink: #0f172a;
+  --logo-accent: #0e7490;
+}
+html.light .theme-dark-island {
+  --logo-ink: #f1f5f9;
+  --logo-accent: #22d3ee;
+}
+.brand-logo { color: var(--logo-ink); }

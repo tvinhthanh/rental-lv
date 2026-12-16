@@ -10,6 +10,7 @@ import { useState, useEffect, useRef } from "react";
 import { ChevronDown, Settings, FileText, Menu, X } from "lucide-react";
 import { useProfile } from "@/hooks/auth/user-profile";
 import ThemeSwitch from "@/components/common/theme-switch";
+import Logo from "@/components/common/logo";
 import NotificationCenter from "@/components/notifications/NotificationCenter";
 
 export default function Header() {
@@ -25,7 +26,7 @@ export default function Header() {
     const [adminMenuOpen, setAdminMenuOpen] = useState(false);
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
     const { settings } = useSettings();
-    const siteName = settings?.siteName || "RENTAL SYSTEM";
+    const siteName = settings?.siteName || "RENTAL";
     const adminMenuRef = useRef<HTMLDivElement>(null);
 
     // Close mobile menu and dropdowns when navigating/changing route
@@ -93,23 +94,20 @@ export default function Header() {
                 {/* LOGO */}
                 <Link
                     href="/"
-                    className="
-            font-bold text-xl 
-            bg-gradient-to-r from-indigo-300 to-cyan-300 
-            bg-clip-text text-transparent
-          "
+                    aria-label={`${siteName} - Trang chủ`}
+                    className="shrink-0 min-w-0 max-w-[60vw] sm:max-w-none"
                 >
-                    {siteName.toUpperCase()}
+                    <Logo title={siteName} size="md" className="h-9 w-auto sm:h-[42px]" />
                 </Link>
 
                 {/* ROLE MENU (Desktop) */}
                 {isAuthenticated && (
-                    <nav className="hidden md:flex items-center gap-6 text-gray-200">
+                    <nav className="hidden xl:flex items-center gap-5 mx-6 text-gray-200">
                         {menu.map((item) => (
                             <Link
                                 key={item.href}
                                 href={item.href}
-                                className="hover:text-cyan-300 transition-colors font-medium cursor-pointer text-sm"
+                                className="whitespace-nowrap hover:text-cyan-300 transition-colors font-medium cursor-pointer text-sm"
                                 prefetch={true}
                             >
                                 {item.label}
@@ -230,7 +228,7 @@ export default function Header() {
                         {/* Hamburger Menu (Mobile Only) */}
                         <button
                             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                            className="md:hidden p-2 text-gray-300 hover:text-white hover:bg-slate-800/50 rounded-lg transition-colors"
+                            className="xl:hidden p-2 text-gray-300 hover:text-white hover:bg-slate-800/50 rounded-lg transition-colors"
                         >
                             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
                         </button>
@@ -255,7 +253,7 @@ export default function Header() {
 
             {/* Mobile Menu Panel (Drawer) */}
             {mobileMenuOpen && isAuthenticated && (
-                <div className="absolute top-20 left-6 right-6 bg-slate-900/95 backdrop-blur-md border border-slate-800/80 rounded-2xl shadow-2xl p-4 flex flex-col gap-2.5 z-[100] md:hidden">
+                <div className="absolute top-20 left-6 right-6 bg-slate-900/95 backdrop-blur-md border border-slate-800/80 rounded-2xl shadow-2xl p-4 flex flex-col gap-2.5 z-[100] xl:hidden">
                     {menu.map((item) => (
                         <Link
                             key={item.href}

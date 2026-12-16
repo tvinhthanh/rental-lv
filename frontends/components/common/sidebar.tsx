@@ -6,6 +6,8 @@ import { usePathname } from "next/navigation";
 import { useAuth } from "@/hooks/auth/use-auth";
 import { ROLE_MENU_SIDEBAR, MenuItem } from "@/lib/role-menu-sidebar";
 import ThemeSwitch from "@/components/common/theme-switch";
+import Logo from "@/components/common/logo";
+import { useSettings } from "@/contexts/SettingsContext";
 import NotificationCenter from "@/components/notifications/NotificationCenter";
 import { 
     LayoutDashboard, Users, CalendarDays, Car, MapPin, Tags, FileText, 
@@ -54,6 +56,8 @@ const getIcon = (label: string) => {
 };
 
 export function Sidebar() {
+    const { settings } = useSettings();
+    const siteName = settings?.siteName || "RENTAL";
     const { user, logout } = useAuth();
     const pathname = usePathname();
     const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -108,16 +112,14 @@ export function Sidebar() {
 
     if (!user || !user.role) return null;
 
-    const SidebarContent = () => (
+    const renderSidebarContent = () => (
         <div className="flex flex-col min-h-full">
             <div>
                 {/* Header Brand */}
-                <div className="flex flex-col gap-1.5 px-3 py-4 mb-6 border-b border-slate-800/60">
-                    <div className="flex items-center gap-2">
-                        <span className="text-base font-bold tracking-tight text-slate-100">
-                            Hệ Thống Thuê Xe
-                        </span>
-                    </div>
+                <div className="flex flex-col gap-1.5 pl-14 pr-3 lg:px-3 py-4 mb-6 border-b border-slate-800/60">
+                    <Link href="/" className="flex items-center min-w-0" aria-label={`${siteName} - Trang chủ`}>
+                        <Logo title={siteName} size="sm" />
+                    </Link>
                     <div>
                         <span className={`text-[10px] font-bold tracking-widest px-2.5 py-0.5 rounded-full border ${
                             user.role === "ADMIN" 
@@ -287,7 +289,7 @@ export function Sidebar() {
                 ${isMobileOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'}
                 overflow-y-auto shadow-2xl flex flex-col p-4
             `}>
-                <SidebarContent />
+                {renderSidebarContent()}
             </aside>
         </>
     );

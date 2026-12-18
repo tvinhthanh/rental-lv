@@ -153,7 +153,6 @@ function PaymentsContent() {
                             <span className="text-blue-400">
                                 {employee?.branch?.name || employee?.branchId || "—"}
                             </span>
-                            {" • "}Hiển thị dạng thẻ game.
                         </p>
                     </div>
 

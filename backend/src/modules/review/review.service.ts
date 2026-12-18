@@ -5,6 +5,13 @@ import { CreateReviewDto } from './dto/create-review.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewQueryDto } from './dto/review-query.dto';
 
+/** What any visitor may see of a review: never the reviewer's documents, contact or booking money. */
+const REVIEW_INCLUDE = {
+    customer: { select: { id: true, fullName: true, avatarUrl: true } },
+    vehicle: { select: { id: true, name: true, licensePlate: true, slug: true } },
+    booking: { select: { id: true } },
+} as const;
+
 @Injectable()
 export class ReviewService {
     constructor(
@@ -30,22 +37,7 @@ export class ReviewService {
                 skip,
                 take: limit,
                 orderBy: { createdAt: 'desc' },
-                include: {
-                    customer: true,
-                    vehicle: {
-                        select: {
-                            id: true,
-                            name: true,
-                            licensePlate: true
-                        }
-                    },
-                    booking: {
-                        select: {
-                            id: true,
-                            bookingCode: true
-                        }
-                    }
-                }
+                include: REVIEW_INCLUDE
             }),
             this.prisma.review.count({ where })
         ]);
@@ -62,11 +54,7 @@ export class ReviewService {
     async findOne(id: string) {
         const review = await this.prisma.review.findUnique({
             where: { id },
-            include: {
-                customer: true,
-                vehicle: true,
-                booking: true
-            }
+            include: REVIEW_INCLUDE
         });
         if (!review) throw new NotFoundException('Review not found');
         return review;
@@ -120,11 +108,7 @@ export class ReviewService {
                 rating: dto.rating,
                 comment: dto.comment
             },
-            include: {
-                customer: true,
-                vehicle: true,
-                booking: true
-            }
+            include: REVIEW_INCLUDE
         });
 
         // Update vehicle rating and review count
@@ -143,11 +127,7 @@ export class ReviewService {
                 rating: dto.rating,
                 comment: dto.comment
             },
-            include: {
-                customer: true,
-                vehicle: true,
-                booking: true
-            }
+            include: REVIEW_INCLUDE
         });
 
         // Update vehicle rating if rating changed

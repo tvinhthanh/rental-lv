@@ -104,12 +104,18 @@ export class EmployeeService {
         return updated;
     }
 
+    /** Deleting the profile also locks the login, so the account cannot keep its EMPLOYEE role. */
     async delete(id: string, actorId?: string) {
+        const employee = await this.findOne(id);
+        const [deleted] = await this.prisma.$transaction([
+            this.prisma.employee.delete({ where: { id } }),
+            ...(employee.userId ? [this.prisma.user.update({ where: { id: employee.userId }, data: { isActive: false } })] : [])
+        ]);
         await this.audit.log(actorId ?? null, 'DELETE', 'Employee', id);
-        return this.prisma.employee.delete({ where: { id } });
+        return deleted;
     }
 
     async getByUserId(userId: string) {
-        return this.prisma.employee.findUnique({ where: { userId } });
+        return this.prisma.employee.findUnique({ where: { userId }, include: { branch: { select: { id: true, name: true } } } });
     }
 }

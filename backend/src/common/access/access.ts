@@ -74,7 +74,7 @@ export class AccessService {
         let p = this.branchCache.get(user);
         if (!p) {
             p = this.prisma.employee
-                .findFirst({ where: { userId: user.id }, select: { branchId: true } })
+                .findFirst({ where: { userId: user.id, status: 'ACTIVE' }, select: { branchId: true } })
                 .then((e) => {
                     if (!e?.branchId) throw new ForbiddenException('Tài khoản nhân viên chưa được gán chi nhánh, không thể thao tác');
                     return e.branchId;

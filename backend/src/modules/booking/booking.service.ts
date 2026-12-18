@@ -505,7 +505,21 @@ export class BookingService {
             }
 
             const baseAmount = scheduleChanged ? await this.calcPrice(vehicleId, pickup, rt, tx) : before.baseAmount;
-            let discount = dto.discountAmount ?? (promo ? this.promoDiscount(promo, baseAmount) : before.discountAmount);
+            let discount: number;
+            if (dto.discountAmount !== undefined) {
+                discount = dto.discountAmount;
+            } else if (promotionChanged) {
+                // The old promotion's discount goes with it (its use was just given back). What is left is
+                // the paid-plan discount, or the new promotion when it is worth more (no stacking, as in create).
+                const customer = await tx.customer.findUnique({
+                    where: { id: before.customerId },
+                    select: { membershipTier: true, membershipExpiresAt: true }
+                });
+                const memberDiscount = Math.round((baseAmount * memberDiscountPercent(customer)) / 100);
+                discount = Math.max(memberDiscount, promo ? this.promoDiscount(promo, baseAmount) : 0);
+            } else {
+                discount = promo ? this.promoDiscount(promo, baseAmount) : before.discountAmount;
+            }
             discount = Math.min(Math.round(discount), baseAmount);
 
             const row = await tx.booking.update({

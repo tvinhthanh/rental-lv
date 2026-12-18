@@ -8,11 +8,10 @@ import {
 } from '@nestjs/common';
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
+import { RegisterCustomerDto, RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { CurrentUser } from './decorators/current-user.decorator';
-import { CustomerDTO } from './dto/user.dto';
 import { CreateEmployeeDto } from '../employee/dto/create-employee.dto';
 
 @Controller('auth')
@@ -25,8 +24,8 @@ export class AuthController {
   }
 
   @Post('register')
-  register(@Body() dto: RegisterDto, @Body() cusDto: CustomerDTO) {
-    return this.authService.register(dto, cusDto);
+  register(@Body() dto: RegisterCustomerDto) {
+    return this.authService.register(dto);
   }
 
   @Get('me')

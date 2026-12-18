@@ -56,10 +56,9 @@ export class BranchService {
     async findOne(id: string) {
         const branch = await this.prisma.branch.findUnique({
             where: { id },
+            // Public route: vehicles only. Employees (ID numbers, salary) and bookings stay behind staff routes.
             include: {
-                vehicles: true,
-                employees: true,
-                bookings: true
+                vehicles: true
             }
         });
         if (!branch) throw new NotFoundException('Branch not found');

@@ -19,8 +19,6 @@ export default function RegisterForm({ onChangeView }: RegisterFormProps) {
     confirmPassword: "",
     phone: "",
     address: "",
-    avatar: "",
-    role: "USER",
   });
 
   const [loading, setLoading] = useState(false);
@@ -46,8 +44,8 @@ export default function RegisterForm({ onChangeView }: RegisterFormProps) {
       toast.error("Passwords do not match");
       return false;
     }
-    if (!/^\d{9,11}$/.test(form.phone)) {
-      toast.error("Phone number must be 9–11 digits");
+    if (!/^0\d{9}$/.test(form.phone)) {
+      toast.error("Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0");
       return false;
     }
     return true;
@@ -66,14 +64,13 @@ export default function RegisterForm({ onChangeView }: RegisterFormProps) {
         password: form.password,
         phone: form.phone,
         address: form.address || undefined,
-        avatar: form.avatar || undefined,
-        role: form.role,
       });
 
       toast.success("Registration successful!");
       onChangeView ? onChangeView("login") : router.push("/auth");
     } catch (err: any) {
-      toast.error(err.response?.data?.message || "Register failed");
+      const msg = err.response?.data?.message;
+      toast.error(Array.isArray(msg) ? msg.join(", ") : msg || "Đăng ký thất bại");
     } finally {
       setLoading(false);
     }

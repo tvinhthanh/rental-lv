@@ -476,11 +476,6 @@ export default function CarDetailPage() {
                                         )}
                                         
                                         <div className="text-xs text-blue-200 flex flex-wrap gap-2">
-                                            {rev.booking?.bookingCode && (
-                                                <span className="px-2 py-1 bg-white/10 rounded-full">
-                                                    Mã booking: {rev.booking.bookingCode}
-                                                </span>
-                                            )}
                                             <span className="px-2 py-1 bg-white/10 rounded-full">
                                                 Ngày:{" "}
                                                 {rev.createdAt

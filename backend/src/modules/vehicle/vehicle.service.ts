@@ -114,9 +114,8 @@ export class VehicleService {
                 branch: true,
                 brand: true,
                 priceList: true,
-                maintenances: true,
-                bookings: true,
-                reviews: true
+                // Public route: no bookings or maintenance history, and no reviewer details.
+                reviews: { select: { id: true, rating: true, comment: true, photos: true, createdAt: true, customer: { select: { fullName: true, avatarUrl: true } } }, take: 20, orderBy: { createdAt: 'desc' } }
             }
         });
 
@@ -153,8 +152,7 @@ export class VehicleService {
                 vehicleDocuments: true,
                 reviews: {
                     include: {
-                        customer: true,
-                        booking: true
+                        customer: { select: { fullName: true, avatarUrl: true } }
                     },
                     take: 20,
                     orderBy: {

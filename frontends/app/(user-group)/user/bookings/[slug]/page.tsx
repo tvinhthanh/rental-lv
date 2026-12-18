@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { notFound, useParams, useRouter } from "next/navigation";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
@@ -361,12 +362,13 @@ export default function BookingPage() {
                 throw new Error("Không nhận được thông tin booking từ server");
             }
 
-            alert("Đặt xe thành công!");
-            router.push(`/user/bookings/${res.id}`);
+            toast.success(`Đã đặt xe, mã đơn ${res.bookingCode ?? ""}`.trim());
+            // /user/bookings/<id> is this vehicle-slug page; the booking itself lives under detail/.
+            router.push(`/user/bookings/detail/${res.id}`);
         } catch (err: any) {
             console.error("Booking error:", err);
-            const errorMsg = err?.response?.data?.message || err?.message || "Lỗi đặt xe!";
-            alert(errorMsg);
+            const raw = err?.response?.data?.message || err?.message || "Lỗi đặt xe!";
+            toast.error(Array.isArray(raw) ? raw.join(", ") : raw);
         }
     };
 

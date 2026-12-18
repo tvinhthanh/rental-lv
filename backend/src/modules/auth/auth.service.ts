@@ -10,10 +10,9 @@ import { UserService } from '../user/user.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { EmailService } from '../email/email.service';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
+import { RegisterCustomerDto, RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { PrismaService } from '@/prisma/prisma.service';
-import { CustomerDTO, EmployeeDTO } from './dto/user.dto';
 import { CreateEmployeeDto } from '../employee/dto/create-employee.dto';
 import { customerSearchTokens } from '../customer/customer-search';
 
@@ -36,6 +35,11 @@ export class AuthService {
 
     if (!user.isActive) {
       throw new UnauthorizedException('User is deactivated');
+    }
+
+    if (user.role === 'EMPLOYEE') {
+      const active = await this.prisma.employee.count({ where: { userId: user.id, status: 'ACTIVE' } });
+      if (!active) throw new UnauthorizedException('Tài khoản nhân viên đã ngừng hoạt động');
     }
 
     return user;
@@ -75,31 +79,26 @@ export class AuthService {
     };
   }
 
-  async register(dto: RegisterDto, cusDto: CustomerDTO) {
+  async register(dto: RegisterCustomerDto) {
     const exists = await this.userService.findByEmail(dto.email);
     if (exists) throw new BadRequestException('Email already exists');
 
+    const fullName = (dto.fullName ?? dto.name ?? '').trim();
     const hashed = await bcrypt.hash(dto.password, 10);
     // User and customer are created together so a failure cannot leave a user without a profile.
+    // Role CUSTOMER, like the seed, UserService.create and the chat (the old 'USER' hid the chat widget).
     const { user, customer } = await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
-        data: { email: dto.email, password: hashed, name: dto.name ?? dto.email.split('@')[0], role: 'USER' }
+        data: { email: dto.email, password: hashed, name: fullName || dto.email.split('@')[0], role: 'CUSTOMER' }
       });
       const customer = await tx.customer.create({
         data: {
           userId: user.id,
-          fullName: cusDto.fullName ?? '',
-          email: cusDto.email,
-          phone: cusDto.phone as string,
-          address: cusDto.address,
-          dateOfBirth: cusDto.dateOfBirth,
-          gender: cusDto.gender,
-          driverLicenseNo: cusDto.driverLicenseNo,
-          driverLicenseExpiry: cusDto.driverLicenseExpiry,
-          nationalId: cusDto.nationalId,
-          nationality: cusDto.nationality,
-          avatarUrl: cusDto.avatarUrl,
-          searchTokens: customerSearchTokens({ fullName: cusDto.fullName, phone: cusDto.phone, email: cusDto.email })
+          fullName,
+          email: dto.email,
+          phone: dto.phone,
+          address: dto.address,
+          searchTokens: customerSearchTokens({ fullName, phone: dto.phone, email: dto.email })
         }
       });
       return { user, customer };

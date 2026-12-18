@@ -14,6 +14,8 @@ import {
     isMembershipActive,
     isPaidTier,
     memberDiscountPercent,
+    planAfterPurchase,
+    type PaidTier,
 } from './membership.plans';
 
 type Tx = Prisma.TransactionClient;
@@ -169,8 +171,8 @@ export class MembershipService implements OnModuleInit, OnModuleDestroy {
 
     /**
      * Marks the order paid and extends the customer's plan, in one transaction.
-     * Idempotent (a webhook delivered twice activates once). Same plan still running → the new
-     * period is appended to it; otherwise it starts now. Both steps write the customer document,
+     * Idempotent (a webhook delivered twice activates once). The resulting plan comes from
+     * planAfterPurchase (no paid time is lost). Both steps write the customer document,
      * so two orders activating at once cannot both read the same old expiry.
      */
     async fulfil(orderId: string, paidAmount: number, paymentIntentId: string | null, actorId?: string) {
@@ -186,9 +188,10 @@ export class MembershipService implements OnModuleInit, OnModuleDestroy {
             const customer = await tx.customer.findUnique({ where: { id: order.customerId } });
             if (!customer) throw new NotFoundException('Customer not found');
             const now = new Date();
-            const extendsCurrent = isMembershipActive(customer, now) && customer.membershipTier === order.tier;
-            const startsAt = extendsCurrent ? customer.membershipExpiresAt! : now;
-            const expiresAt = addMonths(startsAt, order.months);
+            // Upgrades keep the value of the unused old plan; a lower plan confirmed late never
+            // downgrades a higher one that is running (see planAfterPurchase).
+            const plan = planAfterPurchase(customer, order.tier as PaidTier, order.months, now);
+            const { startsAt, expiresAt } = plan;
 
             // A card order cancelled after the customer still paid is honoured: the money was taken.
             const { count } = await tx.membershipOrder.updateMany({
@@ -199,14 +202,16 @@ export class MembershipService implements OnModuleInit, OnModuleDestroy {
 
             await tx.customer.update({
                 where: { id: customer.id },
-                data: { membershipTier: order.tier, membershipExpiresAt: expiresAt },
+                data: { membershipTier: plan.tier, membershipExpiresAt: expiresAt },
             });
             if (customer.userId) {
                 await tx.notification.create({
                     data: {
                         userId: customer.userId,
                         title: 'Kích hoạt gói thành viên',
-                        message: `Gói ${order.tier} đã được kích hoạt đến ${expiresAt.toLocaleDateString('vi-VN')}.`,
+                        message: plan.tier === order.tier
+                            ? `Gói ${plan.tier} đã được kích hoạt đến ${expiresAt.toLocaleDateString('vi-VN')}.`
+                            : `Gói ${plan.tier} đang dùng được cộng thêm thời gian quy đổi từ đơn ${order.tier}, nay đến ${expiresAt.toLocaleDateString('vi-VN')}.`,
                         status: 'UNREAD',
                     },
                 });
@@ -218,7 +223,7 @@ export class MembershipService implements OnModuleInit, OnModuleDestroy {
                     module: 'Membership',
                     entityId: customer.id,
                     entityType: 'Customer',
-                    metadata: { orderId, tier: order.tier, startsAt, expiresAt } as any,
+                    metadata: { orderId, orderTier: order.tier, tier: plan.tier, previousTier: customer.membershipTier, previousExpiresAt: customer.membershipExpiresAt, startsAt, expiresAt } as any,
                 },
             });
             return tx.membershipOrder.findUnique({ where: { id: orderId } });

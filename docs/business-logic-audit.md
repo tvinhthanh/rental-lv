@@ -241,3 +241,27 @@ Lưu ý: ở máy local key Cloudinary chưa đúng nên bản lưu trữ không
 5. Mục 8, 10 (sau khi xác nhận thiết kế phân quyền chi nhánh), rồi các mục nhỏ.
 
 Backend hiện chưa có test tự động (0 file `*.spec.ts`). Nên viết test cho từng lỗi trên trước khi sửa, để lỗi không quay lại.
+
+## Đợt ba (17/12/2026)
+
+**Đã sửa**
+- Tìm kiếm: Prisma trên MongoDB đưa chữ người dùng gõ thẳng vào `$regex`, nên gõ `(`, `[`, `*` thì lỗi 500, còn `.` khớp mọi ký tự. Sửa một chỗ trong `PrismaService` (escape `contains`/`startsWith`/`endsWith` cho mọi truy vấn); áp dụng cho 60 chỗ tìm kiếm trong 21 module.
+- Đặt xe xong, khách bị chuyển tới `/user/bookings/<id>` (trang đặt xe theo slug xe) nên không tìm thấy trang. Giờ chuyển tới `/user/bookings/detail/<id>`; trang đặt xe và `BookingWizard` báo kết quả bằng toast thay cho `alert()`. Trang chi tiết đơn dịch sang tiếng Việt.
+- Màn hình nhân viên hiện mã chi nhánh thay vì tên: API thông tin nhân viên trả kèm chi nhánh.
+
+**Test tự động**: `backend/test/unit` có 196 test (đặt xe, hợp đồng, cọc, trả xe, hóa đơn, phân quyền chi nhánh, Stripe), chạy bằng `npx jest` trong `backend`, không cần database.
+
+**Rà soát các module còn lại** (chưa sửa):
+- [audit-pricing-loyalty.md](audit-pricing-loyalty.md): khuyến mãi, hội viên, điểm thưởng, bảng giá, marketing — 12 lỗi, 3 nghiêm trọng.
+- [audit-vehicle-user-access.md](audit-vehicle-user-access.md): xe, bảo dưỡng, đánh giá, chat, người dùng, dashboard — 20 lỗi, 4 nghiêm trọng (trong đó API công khai lộ CCCD, GPLX, SĐT của khách và lương, CCCD của nhân viên; khách không tự đăng ký được).
+
+## Đợt bốn (17/12/2026): 7 lỗi nghiêm trọng của đợt rà soát ba
+
+Đã sửa cả 7, chi tiết ở từng mục trong hai tài liệu trên:
+- Đăng ký tài khoản khách hoạt động lại, tài khoản mới có role `CUSTOMER`.
+- Route công khai đánh giá, chi tiết xe, chi tiết chi nhánh không còn trả CCCD, GPLX, SĐT, địa chỉ của khách, booking, hay hồ sơ và lương nhân viên.
+- Nhân viên nghỉ việc hoặc bị xóa hồ sơ không đăng nhập được, token cũ mất hiệu lực ngay.
+- Gỡ mã khuyến mãi khỏi booking thì bỏ luôn giảm giá của mã.
+- Nâng gói hội viên giữ giá trị phần còn lại của gói cũ; đơn gói thấp xác nhận muộn không hạ gói đang chạy.
+
+Kiểm tra: kiểm qua API trên backend local với dữ liệu `[AUDIT-TEST]` (đã xóa hết), thêm 14 test (tổng 210 test, đều qua). Lúc kiểm DB chưa có đánh giá nào, nên phần đánh giá chỉ kiểm được cấu trúc trả về rỗng và qua đọc code.

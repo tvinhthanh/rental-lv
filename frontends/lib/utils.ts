@@ -9,6 +9,7 @@ const TRANSLATIONS: Record<string, Record<string, string>> = {
   booking: {
     PENDING: "Chờ xác nhận",
     CONFIRMED: "Đã xác nhận",
+    CONTRACTED: "Đã lập hợp đồng",
     ONGOING: "Đang thuê",
     COMPLETED: "Hoàn thành",
     CANCELLED: "Đã hủy",
@@ -17,6 +18,7 @@ const TRANSLATIONS: Record<string, Record<string, string>> = {
     AVAILABLE: "Sẵn sàng",
     RENTED: "Đang thuê",
     MAINTENANCE: "Bảo dưỡng",
+    UNAVAILABLE: "Hết xe",
     ONGOING: "Đang thuê",
     INACTIVE: "Ngừng hoạt động",
     OUT_OF_SERVICE: "Ngừng hoạt động",

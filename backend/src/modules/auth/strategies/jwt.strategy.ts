@@ -26,6 +26,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
             return null;
         }
 
+        // An employee keeps staff rights only while their Employee profile exists and is ACTIVE:
+        // leaving (INACTIVE) or deleting the profile cuts off tokens that were issued before.
+        if (user.role === 'EMPLOYEE') {
+            const active = await this.prisma.employee.count({ where: { userId: user.id, status: 'ACTIVE' } });
+            if (!active) return null;
+        }
+
         // object này sẽ gắn vào req.user
         return {
             id: user.id,

@@ -58,3 +58,37 @@ export function addMonths(date: Date, months: number) {
 export function loyaltyTierFor(points: number) {
     return points > 50_000_000 ? 'VIP' : points > 20_000_000 ? 'GOLD' : points > 5_000_000 ? 'SILVER' : 'BASIC';
 }
+
+/**
+ * The customer's plan after a paid order of `months` of `tier` is activated. No paid time is lost:
+ * - nothing active, or it has run out: the new plan starts now;
+ * - same plan still running: the new months are added after it;
+ * - upgrade: the new plan starts now and the unused part of the old one is converted, by price,
+ *   into extra time on the new plan;
+ * - an order for a lower plan confirmed while a higher one runs (it was created before the upgrade):
+ *   the higher plan stays and the bought months are converted, by price, into time on it.
+ * `startsAt`/`expiresAt` describe the period this order paid for, as stored on the order.
+ */
+export function planAfterPurchase(
+    current: { membershipTier: string; membershipExpiresAt: Date | null },
+    tier: PaidTier,
+    months: number,
+    now = new Date(),
+): { tier: PaidTier; startsAt: Date; expiresAt: Date } {
+    if (!isMembershipActive(current, now)) return { tier, startsAt: now, expiresAt: addMonths(now, months) };
+
+    const curTier = current.membershipTier as PaidTier;
+    const curEnd = current.membershipExpiresAt!;
+    if (curTier === tier) return { tier, startsAt: curEnd, expiresAt: addMonths(curEnd, months) };
+
+    const curPrice = MEMBERSHIP_PLANS[curTier].monthlyPrice;
+    const newPrice = MEMBERSHIP_PLANS[tier].monthlyPrice;
+    if (TIER_RANK[tier] > TIER_RANK[curTier]) {
+        const leftMs = curEnd.getTime() - now.getTime();
+        const credit = Math.floor((leftMs * curPrice) / newPrice);
+        return { tier, startsAt: now, expiresAt: new Date(addMonths(now, months).getTime() + credit) };
+    }
+    const boughtMs = addMonths(now, months).getTime() - now.getTime();
+    const extra = Math.floor((boughtMs * newPrice) / curPrice);
+    return { tier: curTier, startsAt: curEnd, expiresAt: new Date(curEnd.getTime() + extra) };
+}

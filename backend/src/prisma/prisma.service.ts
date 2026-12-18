@@ -1,6 +1,24 @@
 import { Injectable, OnModuleInit, OnModuleDestroy, Logger } from '@nestjs/common';
 import { PrismaClient, Prisma } from '@prisma/client';
 
+const TEXT_FILTERS = new Set(['contains', 'startsWith', 'endsWith']);
+const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * On MongoDB, Prisma turns contains/startsWith/endsWith into a $regex without escaping it, so a
+ * search for "(" or "[" fails with a 500 and "." matches any character. Escape those values in
+ * every query args tree (where, OR/AND/NOT, relation filters) so they match literally.
+ */
+export function escapeTextFilters(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(escapeTextFilters);
+  if (!node || typeof node !== 'object' || node instanceof Date) return node;
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+    out[k] = TEXT_FILTERS.has(k) && typeof v === 'string' ? escapeRegex(v) : escapeTextFilters(v);
+  }
+  return out;
+}
+
 @Injectable()
 export class PrismaService
   extends PrismaClient
@@ -17,6 +35,11 @@ export class PrismaService
         { emit: 'event', level: 'warn' },
       ],
       errorFormat: 'pretty',
+    });
+
+    this.$use(async (params, next) => {
+      if (params.args?.where) params.args = { ...params.args, where: escapeTextFilters(params.args.where) };
+      return next(params);
     });
 
     // Log database events

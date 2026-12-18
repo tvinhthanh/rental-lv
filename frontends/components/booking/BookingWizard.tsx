@@ -128,7 +128,7 @@ export default function BookingWizard({ vehicle, onClose, onSuccess }: BookingWi
             if (onSuccess) {
                 onSuccess();
             } else {
-                router.push(`/user/bookings/${data.id || data.data?.id}`);
+                router.push(`/user/bookings/detail/${data.id || data.data?.id}`);
             }
             if (onClose) {
                 onClose();

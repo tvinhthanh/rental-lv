@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { bookingService } from "@/services/booking.service";
 import { useFormatVND } from "@/hooks/useFormatVND";
+import { translateStatus } from "@/lib/utils";
 import { ArrowLeft, CalendarDays, Car, MapPin, Receipt, User } from "lucide-react";
 
 export default function BookingDetailPage() {
@@ -70,12 +71,12 @@ export default function BookingDetailPage() {
                         Quay lại
                     </button>
                     <span className="text-xs px-3 py-1 rounded-full bg-white/10 border border-white/10">
-                        {booking.status || "—"}
+                        {booking.status ? translateStatus(booking.status, "booking") : "—"}
                     </span>
                 </div>
 
                 <header className="space-y-2">
-                    <p className="text-sm uppercase tracking-[0.2em] text-blue-200">Booking Detail</p>
+                    <p className="text-sm uppercase tracking-[0.2em] text-blue-200">Chi tiết đơn đặt xe</p>
                     <h1 className="text-3xl font-bold bg-linear-to-r from-indigo-300 to-cyan-300 bg-clip-text text-transparent">
                         {booking.bookingCode || `#${String(booking.id || "").slice(0, 8)}`}
                     </h1>

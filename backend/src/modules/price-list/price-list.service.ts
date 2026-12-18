@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { PriceListQueryDto } from './dto/price-list-query.dto';
@@ -80,6 +80,8 @@ export class PriceListService {
 
     async update(id: string, dto: UpdatePriceListDto, actorId?: string) {
         const before = await this.findOne(id);
+        // The DTO lets null through (@IsOptional); the daily rate cannot be removed.
+        if ((dto as any).dailyRate === null) throw new BadRequestException('dailyRate là bắt buộc và phải lớn hơn 0');
 
         const priceList = await this.prisma.priceList.update({
             where: { id },

@@ -11,5 +11,7 @@ export const marketingCampaignService = {
     create: (data: any) => api.post("/marketing-campaigns", data),
     update: (id: string, data: any) => api.put(`/marketing-campaigns/${id}`, data),
     delete: (id: string) => api.delete(`/marketing-campaigns/${id}`),
+    /** Sends the campaign now (once; the server refuses a second run). */
+    execute: (id: string) => api.post(`/marketing-campaigns/${id}/execute`),
 };
 

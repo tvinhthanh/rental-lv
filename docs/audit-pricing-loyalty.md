@@ -18,15 +18,15 @@ Ngày rà soát: 17/12/2026. Phạm vi: `backend/src/modules` promotion, members
 | 1 | Gỡ khuyến mãi khỏi booking vẫn giữ nguyên số tiền giảm (lượt khuyến mãi đã được trả lại) | Nghiêm trọng — **đã sửa** | API |
 | 2 | Nâng cấp gói hội viên làm mất phần thời gian gói cũ đã trả tiền | Nghiêm trọng — **đã sửa** | API |
 | 3 | Xác nhận đơn hội viên cũ (gói thấp) ghi đè gói cao đang chạy → khách bị hạ gói | Nghiêm trọng — **đã sửa** | API |
-| 4 | Điểm thưởng: không tự cộng khi thanh toán; cộng tay được trên booking đã hủy, cộng trùng, số điểm tùy ý, không gắn chương trình | Trung bình | API + đọc code |
-| 5 | Hai đường sửa điểm lệch nhau: sổ giao dịch ≠ số dư, hạng điểm không cập nhật khi cộng qua sổ | Trung bình | API |
-| 6 | Sửa booking: thêm khuyến mãi / đổi ngày làm mất hoặc tính sai giảm giá hội viên | Trung bình | API |
-| 7 | Danh sách khuyến mãi công khai, lộ cả mã INACTIVE/nội bộ; không giới hạn lượt dùng mỗi khách | Trung bình | API |
-| 8 | Quy tắc giá (cuối tuần/lễ/mùa) và giá cuối tuần/lễ/giờ của bảng giá không bao giờ được áp dụng; bảng giá đã ngưng vẫn tính giá | Trung bình | Đọc code + API |
-| 9 | Bảng giá nhận `dailyRate` âm → booking có tổng tiền âm; quy tắc giá nhận `percent` 500, danh mục không tồn tại | Trung bình | API |
-| 10 | Giá hiển thị cho khách khác giá server tính (bỏ qua giá riêng của xe và giảm giá hội viên; cách đọc % khác) | Trung bình | Đọc code |
-| 11 | Chạy chiến dịch marketing: điều kiện phân khúc dùng thẳng làm `where` Prisma, không chống chạy hai lần đồng thời, `scheduledAt` không có tác dụng | Trung bình | Đọc code |
-| 12 | Khuyến mãi: trạng thái nhận chuỗi bất kỳ, nhận cả % lẫn số tiền, không xóa được ngày kết thúc / giới hạn lượt | Nhỏ | API |
+| 4 | Điểm thưởng: không tự cộng khi thanh toán; cộng tay được trên booking đã hủy, cộng trùng, số điểm tùy ý, không gắn chương trình | Trung bình — **sửa một phần** | API + đọc code |
+| 5 | Hai đường sửa điểm lệch nhau: sổ giao dịch ≠ số dư, hạng điểm không cập nhật khi cộng qua sổ | Trung bình — **đã sửa** | API |
+| 6 | Sửa booking: thêm khuyến mãi / đổi ngày làm mất hoặc tính sai giảm giá hội viên | Trung bình — **đã sửa** | API |
+| 7 | Danh sách khuyến mãi công khai, lộ cả mã INACTIVE/nội bộ; không giới hạn lượt dùng mỗi khách | Trung bình — **sửa một phần** | API |
+| 8 | Quy tắc giá (cuối tuần/lễ/mùa) và giá cuối tuần/lễ/giờ của bảng giá không bao giờ được áp dụng; bảng giá đã ngưng vẫn tính giá | Trung bình — **đã sửa** | Đọc code + API |
+| 9 | Bảng giá nhận `dailyRate` âm → booking có tổng tiền âm; quy tắc giá nhận `percent` 500, danh mục không tồn tại | Trung bình — **đã sửa** | API |
+| 10 | Giá hiển thị cho khách khác giá server tính (bỏ qua giá riêng của xe và giảm giá hội viên; cách đọc % khác) | Trung bình — **đã sửa** | Đọc code |
+| 11 | Chạy chiến dịch marketing: điều kiện phân khúc dùng thẳng làm `where` Prisma, không chống chạy hai lần đồng thời, `scheduledAt` không có tác dụng | Trung bình — **sửa một phần** | Đọc code |
+| 12 | Khuyến mãi: trạng thái nhận chuỗi bất kỳ, nhận cả % lẫn số tiền, không xóa được ngày kết thúc / giới hạn lượt | Nhỏ — **đã sửa** | API |
 
 ---
 

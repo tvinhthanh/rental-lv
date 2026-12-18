@@ -3,6 +3,7 @@ import { BookingService } from './booking.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingDto } from './dto/update-booking.dto';
 import { BookingQueryDto } from './dto/booking-query.dto';
+import { QuoteBookingDto } from './dto/quote-booking.dto';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { AccessService, AuthUser, isStaff } from '@/common/access/access';
 import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
@@ -45,6 +46,17 @@ export class BookingController {
     async detail(@Param('id') id: string, @CurrentUser() user: AuthUser) {
         await this.access.assertOwnsBooking(user, id);
         return this.service.findOne(id);
+    }
+
+    /**
+     * Price preview with the server's formula and discount rule (what POST /bookings would charge).
+     * Customers get their own paid-plan discount; staff may name a customer. Declared before ':id' routes.
+     */
+    @Post('quote')
+    @Authenticated()
+    async quote(@Body() dto: QuoteBookingDto, @CurrentUser() user: AuthUser) {
+        const customerId = isStaff(user) ? dto.customerId : (await this.access.customerIdOf(user)) ?? undefined;
+        return this.service.quote(dto, customerId);
     }
 
     /** Customers book for themselves and cannot set their own discount; employees book at their own branch. */

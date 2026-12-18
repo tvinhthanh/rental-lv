@@ -10,6 +10,8 @@ import { Server, Socket } from 'socket.io';
 import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '@/prisma/prisma.service';
+import { resolveAuthUser } from '../auth/auth-user';
 
 @WebSocketGateway({
     cors: {
@@ -28,7 +30,8 @@ export class NotificationGateway implements OnGatewayConnection, OnGatewayDiscon
 
     constructor(
         private jwtService: JwtService,
-        private configService: ConfigService
+        private configService: ConfigService,
+        private prisma: PrismaService
     ) { }
 
     async handleConnection(client: Socket) {
@@ -42,8 +45,9 @@ export class NotificationGateway implements OnGatewayConnection, OnGatewayDiscon
             }
 
             const payload = await this.jwtService.verifyAsync(token, { secret: jwtSecret() });
-            if (payload.type) throw new Error('Not an access token');
-            const userId = payload.sub || payload.id;
+            // Deactivated accounts, employees who left and tokens from before a password change are refused.
+            const user = await resolveAuthUser(this.prisma, payload);
+            const userId = user?.id;
 
             if (!userId) {
                 this.logger.warn(`Client ${client.id} connected with invalid token`);

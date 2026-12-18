@@ -11,5 +11,7 @@ export const customerSegmentService = {
     create: (data: any) => api.post("/customer-segments", data),
     update: (id: string, data: any) => api.put(`/customer-segments/${id}`, data),
     delete: (id: string) => api.delete(`/customer-segments/${id}`),
+    /** { matched, withEmail }: customers the segment matches now. */
+    preview: (id: string) => api.get(`/customer-segments/${id}/preview`),
 };
 

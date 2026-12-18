@@ -1,6 +1,10 @@
 import { ForbiddenException, Global, Injectable, Module, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 
+/** Every account role. DTOs, guards and the admin UI use only these (no STAFF / USER). */
+export const ROLES = ['ADMIN', 'EMPLOYEE', 'CUSTOMER'] as const;
+export type Role = (typeof ROLES)[number];
+
 export const STAFF_ROLES = ['ADMIN', 'EMPLOYEE'] as const;
 
 export interface AuthUser {

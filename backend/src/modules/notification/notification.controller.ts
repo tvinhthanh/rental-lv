@@ -5,8 +5,8 @@ import { CreateNotificationDto } from './dto/create-notification.dto';
 import { UpdateNotificationDto } from './dto/update-notification.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
-import { AuthUser, isStaff } from '@/common/access/access';
-import { Staff } from '@/common/access/decorators';
+import { AuthUser, isAdmin } from '@/common/access/access';
+import { AdminOnly } from '@/common/access/decorators';
 
 @Controller('notifications')
 @UseGuards(JwtAuthGuard)
@@ -14,9 +14,9 @@ export class NotificationController {
     constructor(private service: NotificationService) { }
 
     @Get()
-    list(@Query() query: NotificationQueryDto, @CurrentUser() user: any) {
-        // Staff may look up another user's notifications; everyone else only sees their own.
-        if (!isStaff(user) || !query.userId) query.userId = user.id;
+    list(@Query() query: NotificationQueryDto, @CurrentUser() user: AuthUser) {
+        // Only an admin may look up another user's notifications; everyone else sees their own.
+        if (!isAdmin(user) || !query.userId) query.userId = user.id;
         return this.service.findAll(query);
     }
 
@@ -30,8 +30,9 @@ export class NotificationController {
         return this.service.findOneFor(id, user);
     }
 
+    /** Admin only: an employee could otherwise send arbitrary messages to any account (phishing). */
     @Post()
-    @Staff()
+    @AdminOnly()
     create(@Body() dto: CreateNotificationDto) {
         return this.service.create(dto);
     }
@@ -47,9 +48,9 @@ export class NotificationController {
     }
 
     @Put(':id')
-    @Staff()
-    update(@Param('id') id: string, @Body() dto: UpdateNotificationDto) {
-        return this.service.update(id, dto);
+    async update(@Param('id') id: string, @Body() dto: UpdateNotificationDto, @CurrentUser() user: AuthUser) {
+        await this.service.findOneFor(id, user);
+        return this.service.update(id, dto, user.id);
     }
 
     @Delete(':id')

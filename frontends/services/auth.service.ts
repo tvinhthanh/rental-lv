@@ -57,5 +57,9 @@ export const authService = {
     forgotPassword(data: any) {
         return api.post("/auth/forgot-password", data);
     },
+
+    resetPassword(data: { token: string; newPassword: string }) {
+        return api.post("/auth/reset-password", data);
+    },
     createEmployee: (data: any) => api.post("/auth/create-employee", data),
 };

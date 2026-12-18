@@ -4,6 +4,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { PageQueryDto } from './dto/page-query.dto';
 import { CreatePageDto } from './dto/create-page.dto';
 import { UpdatePageDto } from './dto/update-page.dto';
+import { paginate } from '@/common/utils/pagination';
 
 @Injectable()
 export class PageService {
@@ -20,10 +21,9 @@ export class PageService {
             .replace(/[^a-z0-9-]/g, '');
     }
 
-    async findAll(query: PageQueryDto) {
-        const page = Number(query.page) > 0 ? Number(query.page) : 1;
-        const limit = Number(query.limit) > 0 ? Number(query.limit) : 20;
-        const skip = (page - 1) * limit;
+    /** Public: published pages only. Admin route passes includeDrafts (then ?status= filters). */
+    async findAll(query: PageQueryDto, opts: { includeDrafts?: boolean } = {}) {
+        const { page, limit, skip } = paginate(query);
 
         const where: any = {};
         if (query.search) {
@@ -33,7 +33,11 @@ export class PageService {
                 { content: { contains: query.search, mode: 'insensitive' } }
             ];
         }
-        if (query.status) where.status = query.status;
+        if (opts.includeDrafts) {
+            if (query.status) where.status = query.status;
+        } else {
+            where.status = 'PUBLISHED';
+        }
 
         const [items, total] = await this.prisma.$transaction([
             this.prisma.page.findMany({
@@ -54,9 +58,9 @@ export class PageService {
         };
     }
 
-    async findOne(id: string) {
+    async findOne(id: string, opts: { includeDrafts?: boolean } = {}) {
         const page = await this.prisma.page.findUnique({ where: { id } });
-        if (!page) throw new NotFoundException('Page not found');
+        if (!page || (!opts.includeDrafts && page.status !== 'PUBLISHED')) throw new NotFoundException('Page not found');
         return page;
     }
 
@@ -81,7 +85,7 @@ export class PageService {
     }
 
     async update(id: string, dto: UpdatePageDto, actorId?: string) {
-        const existing = await this.findOne(id);
+        const existing = await this.findOne(id, { includeDrafts: true });
 
         let slug = dto.slug;
         if (!slug && dto.title) slug = this.slugify(dto.title);
@@ -108,7 +112,7 @@ export class PageService {
     }
 
     async delete(id: string, actorId?: string) {
-        await this.findOne(id);
+        await this.findOne(id, { includeDrafts: true });
         await this.audit.log(actorId ?? null, 'DELETE', 'Page', id);
         return this.prisma.page.delete({ where: { id } });
     }

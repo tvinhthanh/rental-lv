@@ -1,13 +1,17 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateHandoverDto } from './dto/create-handover.dto';
+import { RedisService } from '@/shared/redis/redis.service';
+import { MANUAL_HOLD_STATUSES, clearVehicleCache, syncVehicleStatus } from '../vehicle/vehicle-status';
+import { checkVehicleDocumentsComplete } from '@/common/utils/vehicle-document-checker';
 
 @Injectable()
 export class HandoverService {
     constructor(
         private prisma: PrismaService,
-        private audit: AuditLogService
+        private audit: AuditLogService,
+        @Optional() private redis?: RedisService
     ) { }
 
     async findByBooking(bookingId: string) {
@@ -34,7 +38,7 @@ export class HandoverService {
     async create(dto: CreateHandoverDto, actorId?: string) {
         const booking = await this.prisma.booking.findUnique({
             where: { id: dto.bookingId },
-            include: { deposit: true, contract: { select: { status: true } } }
+            include: { deposit: true, contract: { select: { status: true } }, vehicle: { select: { status: true } } }
         });
         if (!booking) throw new NotFoundException('Booking not found');
 
@@ -55,6 +59,21 @@ export class HandoverService {
             where: { bookingId: dto.bookingId }
         });
 
+        // A car in the workshop or held by an admin does not leave.
+        const vehicleStatus = booking.vehicle?.status;
+        if (!existing && vehicleStatus && (vehicleStatus === 'MAINTENANCE' || MANUAL_HOLD_STATUSES.includes(vehicleStatus))) {
+            throw new BadRequestException(`Xe đang ở trạng thái ${vehicleStatus}, không thể bàn giao. Hãy hoàn tất bảo dưỡng hoặc đổi xe cho đơn này.`);
+        }
+
+        // Registration and insurance must still be valid at handover and until the planned return
+        // (they were checked at booking time, but may have expired or been removed since).
+        if (!existing) {
+            const docs = await checkVehicleDocumentsComplete(this.prisma, booking.vehicleId, booking.returnDate);
+            if (!docs.isValid) {
+                throw new BadRequestException(`Xe thiếu hoặc hết hạn giấy tờ: ${docs.missingDocs.join(', ')}. Không thể bàn giao.`);
+            }
+        }
+
         if (existing) {
             const updated = await this.prisma.handover.update({
                 where: { bookingId: dto.bookingId },
@@ -73,27 +92,28 @@ export class HandoverService {
             return updated;
         }
 
-        const handover = await this.prisma.handover.create({
-            data: {
-                ...dto,
-                employeeId: dto.employeeId ?? null,
-                photoUrls: dto.photoUrls ?? []
-            }
-        });
-
-        await this.audit.log(actorId ?? null, 'CREATE', 'Handover', handover.id, handover);
-
-        // Check nếu đã có deposit → chuyển booking sang ONGOING
-        const deposit = await this.prisma.deposit.findUnique({
-            where: { bookingId: dto.bookingId }
-        });
-
-        if (deposit) {
-            await this.prisma.booking.update({
-                where: { id: dto.bookingId },
+        // Handover, booking → ONGOING and car → RENTED move together.
+        const handover = await this.prisma.$transaction(async (tx) => {
+            const created = await tx.handover.create({
+                data: {
+                    ...dto,
+                    employeeId: dto.employeeId ?? null,
+                    photoUrls: dto.photoUrls ?? []
+                }
+            });
+            // Deposit was checked above; the booking is CONTRACTED, so this is the CONTRACTED → ONGOING step.
+            const moved = await tx.booking.updateMany({
+                where: { id: dto.bookingId, status: 'CONTRACTED' },
                 data: { status: 'ONGOING' }
             });
-        }
+            if (moved.count !== 1) throw new BadRequestException('Booking must be CONTRACTED before handover');
+            // The car is out: RENTED (a manual hold such as UNAVAILABLE is kept, see vehicle-status.ts).
+            await syncVehicleStatus(tx, booking.vehicleId);
+            return created;
+        });
+        await clearVehicleCache(this.redis);
+
+        await this.audit.log(actorId ?? null, 'CREATE', 'Handover', handover.id, handover);
 
         return handover;
     }

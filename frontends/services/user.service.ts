@@ -3,7 +3,7 @@ const api = new APIRequest();
 
 export const userService = {
     list(keyword?: string) {
-        const qs = keyword ? `?keyword=${encodeURIComponent(keyword)}` : "";
+        const qs = keyword ? `?search=${encodeURIComponent(keyword)}` : "";
         return api.get(`/users${qs}`);
     },
     me: () => api.get("/auth/me"),
@@ -11,7 +11,8 @@ export const userService = {
     create: (data: any) => api.post("/users", data),
     update: (id: string, data: any) => api.put(`/users/${id}`, data),
     delete: (id: string) => api.delete(`/users/${id}`),
-    resetPassword: (data: any) => api.post("/users/reset-password", data),
+    /** Admin sets a new password for a user. */
+    resetPassword: (id: string, newPassword: string) => api.patch(`/users/${id}/reset-password`, { newPassword }),
 };
 
 export const employeeService = {

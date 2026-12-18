@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -13,7 +13,8 @@ import {
     ChevronLeft,
     Loader2
 } from "lucide-react";
-import { bookingService } from "@/services/booking.service";
+import { bookingService, type BookingQuote } from "@/services/booking.service";
+import { effectiveDailyRate } from "./price";
 import { useFormatVND } from "@/hooks/useFormatVND";
 import { useCustomer } from "@/hooks/useCustomer";
 
@@ -40,18 +41,29 @@ export default function BookingWizard({ vehicle, onClose, onSuccess }: BookingWi
 
     const [errors, setErrors] = useState<Record<string, string>>({});
 
-    // Calculate days and price
-    const days = formData.pickupDate && formData.returnDate
-        ? Math.ceil(
-            (new Date(formData.returnDate).getTime() - new Date(formData.pickupDate).getTime()) /
-            (1000 * 60 * 60 * 24)
-        )
-        : 0;
+    // Price from the server (weekend/holiday rates, pricing rules, paid-plan discount), not recomputed here.
+    const [quote, setQuote] = useState<BookingQuote | null>(null);
+    useEffect(() => {
+        const { pickupDate, returnDate } = formData;
+        if (!vehicle?.id || !pickupDate || !returnDate || new Date(returnDate) <= new Date(pickupDate)) {
+            setQuote(null);
+            return;
+        }
+        let cancelled = false;
+        bookingService
+            .quote({ vehicleId: vehicle.id, pickupDate: new Date(pickupDate).toISOString(), returnDate: new Date(returnDate).toISOString() })
+            .then((q) => !cancelled && setQuote(q))
+            .catch(() => !cancelled && setQuote(null));
+        return () => {
+            cancelled = true;
+        };
+    }, [vehicle?.id, formData.pickupDate, formData.returnDate]);
 
-    const dailyRate = vehicle?.priceList?.dailyRate || vehicle?.overrideDailyRate || 0;
-    const baseAmount = days > 0 ? days * dailyRate : 0;
-    const discountAmount = 0; // Can add promotion logic here
-    const totalAmount = baseAmount - discountAmount;
+    const days = quote?.days ?? 0;
+    const dailyRate = effectiveDailyRate(vehicle) ?? 0;
+    const baseAmount = quote?.baseAmount ?? 0;
+    const discountAmount = quote?.discountAmount ?? 0;
+    const totalAmount = quote?.totalAmount ?? 0;
 
     // Validation
     const validateStep = (step: Step): boolean => {
@@ -117,9 +129,6 @@ export default function BookingWizard({ vehicle, onClose, onSuccess }: BookingWi
                 returnBranchId: formData.returnBranchId || formData.pickupBranchId,
                 pickupDate: new Date(formData.pickupDate).toISOString(),
                 returnDate: new Date(formData.returnDate).toISOString(),
-                baseAmount,
-                discountAmount,
-                totalAmount,
                 note: formData.note || undefined,
             });
         },
@@ -385,9 +394,13 @@ export default function BookingWizard({ vehicle, onClose, onSuccess }: BookingWi
                             <span className="text-slate-400">Số ngày:</span>
                             <span className="text-white">{days}</span>
                         </div>
+                        <div className="flex justify-between">
+                            <span className="text-slate-400">Tạm tính (gồm giá cuối tuần/lễ, phụ thu):</span>
+                            <span className="text-white">{formatVND(baseAmount)}</span>
+                        </div>
                         {discountAmount > 0 && (
                             <div className="flex justify-between text-green-400">
-                                <span>Giảm giá:</span>
+                                <span>{quote?.appliedDiscount === "MEMBERSHIP" ? `Giảm giá hội viên (${quote.memberDiscountPercent}%):` : "Giảm giá:"}</span>
                                 <span>-{formatVND(discountAmount)}</span>
                             </div>
                         )}

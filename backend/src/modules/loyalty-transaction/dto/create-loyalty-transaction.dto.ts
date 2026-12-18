@@ -1,29 +1,31 @@
-import { IsNotEmpty, IsOptional, IsString, IsInt, Min } from 'class-validator';
+import { IsIn, IsInt, IsMongoId, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import { LOYALTY_TYPES } from '../loyalty-types';
 
 export class CreateLoyaltyTransactionDto {
     @IsNotEmpty()
-    @IsString()
+    @IsMongoId()
     customerId!: string;
 
     @IsOptional()
-    @IsString()
+    @IsMongoId()
     programId?: string;
 
+    /** Required for earn and redeem. */
     @IsOptional()
-    @IsString()
+    @IsMongoId()
     bookingId?: string;
 
-    @IsNotEmpty()
-    @IsString()
-    type!: string; // earn, redeem
+    @IsIn(LOYALTY_TYPES)
+    type!: string;
 
-    @IsNotEmpty()
-    @IsInt()
-    @Min(0)
-    points!: number;
-
+    /** redeem: points to spend (> 0); adjust: signed correction; earn: ignored (computed from the program). */
     @IsOptional()
-    @IsString()
-    note?: string;
-}
+    @IsInt()
+    points?: number;
 
+    /** Reason, required. */
+    @IsNotEmpty()
+    @IsString()
+    @MaxLength(500)
+    note!: string;
+}

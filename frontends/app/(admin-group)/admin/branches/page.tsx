@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { branchService } from "@/services/branch.service";
+import { toast } from "sonner";
 import { useState } from "react";
 import BranchModal from "./_components/branch-modal";
 
@@ -21,7 +22,14 @@ export default function BranchPage() {
     async function handleDelete(id: string) {
         if (!confirm("Bạn có chắc chắn muốn xóa chi nhánh này?")) return;
 
-        await branchService.delete(id);
+        try {
+            const res: any = await branchService.delete(id);
+            if (res?.deactivated) toast.info(res.message || "Chi nhánh đã được chuyển sang ngừng hoạt động"); else toast.success("Đã xóa chi nhánh");
+        } catch (err: any) {
+            const msg = err?.message;
+            toast.error(Array.isArray(msg) ? msg.join(", ") : msg || "Xóa thất bại");
+            return;
+        }
         queryClient.invalidateQueries({ queryKey: ["branches"] });
     }
 

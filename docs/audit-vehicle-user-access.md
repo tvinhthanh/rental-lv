@@ -19,22 +19,22 @@ Ngày rà soát: 17/12/2026. Phạm vi: `backend/src/modules` gồm vehicle, veh
 | 2 | Ai cũng xem được hồ sơ đầy đủ của khách đã đánh giá (CCCD, GPLX, SĐT, địa chỉ, hạn mức) mà không cần đăng nhập | Nghiêm trọng — **đã sửa** | API |
 | 3 | `GET /vehicles/:id` và `GET /branches/:id` công khai trả toàn bộ booking, và hồ sơ nhân viên (CCCD, lương) | Nghiêm trọng — **đã sửa** | API |
 | 4 | Nhân viên đã nghỉ (`INACTIVE`) hoặc đã bị xóa hồ sơ vẫn giữ quyền nhân viên | Nghiêm trọng — **đã sửa** | API |
-| 5 | Vai trò không thống nhất (`STAFF`/`CUSTOMER` và `EMPLOYEE`/`USER`): admin không tạo hay sửa được người dùng từ giao diện | Trung bình | API |
-| 6 | Chat: khách gửi được tin trực tiếp cho bất kỳ tài khoản nào; tên người gửi luôn là "Người dùng" | Trung bình | API |
-| 7 | Bảo dưỡng làm xe kẹt ở `MAINTENANCE` hoặc mở xe sai lúc | Trung bình | API |
-| 8 | Trạng thái xe nhận chuỗi bất kỳ; bàn giao xe không chuyển xe sang `RENTED` | Trung bình | API + đọc code |
-| 9 | Dashboard đếm cả booking đã hủy, bỏ sót `CONTRACTED`, gộp `CONFIRMED` vào "đang thuê" | Trung bình | API |
-| 10 | Giới hạn tần suất bị vượt bằng header `X-Forwarded-For` (dò mật khẩu không giới hạn) | Trung bình | API |
-| 11 | Giấy tờ xe: nhân viên sửa/xóa được giấy tờ xe chi nhánh khác; danh sách giấy tờ công khai | Trung bình | API |
-| 12 | Hạn giấy tờ chỉ so với hôm nay, không so với thời gian thuê | Trung bình | Đọc code |
-| 13 | Blog trả bài nháp và hồ sơ đầy đủ của tác giả (nhân viên) công khai; trang tĩnh nháp cũng công khai | Trung bình | Đọc code (DB chưa có bài) |
-| 14 | Nhân viên xem và xóa được thông báo của bất kỳ ai, kể cả admin | Nhỏ | API |
-| 15 | Nhân viên đăng được đánh giá cho khách mà không cần booking | Nhỏ | API |
-| 16 | Xóa xe/chi nhánh/khách đã có lịch sử trả 500; kiểm tra "booking đang hoạt động" khi xóa xe thiếu `CONTRACTED` | Nhỏ | API |
-| 17 | Chi nhánh đã ngừng hoạt động vẫn nhận đặt xe | Nhỏ | Đọc code |
-| 18 | Phân trang không có giới hạn trên; `page=0` trả 500 | Nhỏ | API |
-| 19 | Quên mật khẩu không hoạt động (không có endpoint đặt lại, không gửi email) | Nhỏ / thiếu nghiệp vụ | Đọc code |
-| 20 | Nhật ký audit lưu hash mật khẩu | Nhỏ | Đọc code |
+| 5 | Vai trò không thống nhất (`STAFF`/`CUSTOMER` và `EMPLOYEE`/`USER`): admin không tạo hay sửa được người dùng từ giao diện | Trung bình — **đã sửa** | API |
+| 6 | Chat: khách gửi được tin trực tiếp cho bất kỳ tài khoản nào; tên người gửi luôn là "Người dùng" | Trung bình — **đã sửa** | API |
+| 7 | Bảo dưỡng làm xe kẹt ở `MAINTENANCE` hoặc mở xe sai lúc | Trung bình — **đã sửa** | API |
+| 8 | Trạng thái xe nhận chuỗi bất kỳ; bàn giao xe không chuyển xe sang `RENTED` | Trung bình — **đã sửa** | API + đọc code |
+| 9 | Dashboard đếm cả booking đã hủy, bỏ sót `CONTRACTED`, gộp `CONFIRMED` vào "đang thuê" | Trung bình — **đã sửa** | API |
+| 10 | Giới hạn tần suất bị vượt bằng header `X-Forwarded-For` (dò mật khẩu không giới hạn) | Trung bình — **đã sửa** | API |
+| 11 | Giấy tờ xe: nhân viên sửa/xóa được giấy tờ xe chi nhánh khác; danh sách giấy tờ công khai | Trung bình — **đã sửa** | API |
+| 12 | Hạn giấy tờ chỉ so với hôm nay, không so với thời gian thuê | Trung bình — **đã sửa** | Đọc code |
+| 13 | Blog trả bài nháp và hồ sơ đầy đủ của tác giả (nhân viên) công khai; trang tĩnh nháp cũng công khai | Trung bình — **đã sửa** | Đọc code (DB chưa có bài) |
+| 14 | Nhân viên xem và xóa được thông báo của bất kỳ ai, kể cả admin | Nhỏ — **đã sửa** | API |
+| 15 | Nhân viên đăng được đánh giá cho khách mà không cần booking | Nhỏ — **đã sửa** | API |
+| 16 | Xóa xe/chi nhánh/khách đã có lịch sử trả 500; kiểm tra "booking đang hoạt động" khi xóa xe thiếu `CONTRACTED` | Nhỏ — **đã sửa** | API |
+| 17 | Chi nhánh đã ngừng hoạt động vẫn nhận đặt xe | Nhỏ — **đã sửa** | Đọc code |
+| 18 | Phân trang không có giới hạn trên; `page=0` trả 500 | Nhỏ — **đã sửa** | API |
+| 19 | Quên mật khẩu không hoạt động (không có endpoint đặt lại, không gửi email) | Nhỏ / thiếu nghiệp vụ — **đã sửa** | Đọc code |
+| 20 | Nhật ký audit lưu hash mật khẩu | Nhỏ — **đã sửa** | Đọc code |
 
 ---
 

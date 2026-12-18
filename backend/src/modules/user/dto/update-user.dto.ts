@@ -1,4 +1,5 @@
-import { IsEmail, IsEnum, IsOptional, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { ROLES } from '@/common/access/access';
 
 export class UpdateUserDto {
     @IsOptional()
@@ -10,12 +11,15 @@ export class UpdateUserDto {
     password?: string;
 
     @IsOptional()
+    @IsString()
+    @MaxLength(100)
     name?: string;
 
     @IsOptional()
-    @IsEnum(['ADMIN', 'STAFF', 'CUSTOMER'])
+    @IsIn(ROLES)
     role?: string;
 
     @IsOptional()
+    @IsBoolean()
     isActive?: boolean;
 }

@@ -24,8 +24,9 @@ export class LoyaltyTransactionController {
         return this.service.findOne(id);
     }
 
+    /** Manual entries are admin-only; points are earned automatically when an invoice is paid. */
     @Post()
-    @Roles('ADMIN', 'EMPLOYEE')
+    @Roles('ADMIN')
     create(@Body() dto: CreateLoyaltyTransactionDto, @CurrentUser() user: any) {
         return this.service.create(dto, user?.id);
     }

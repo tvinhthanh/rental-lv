@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/auth/use-auth';
 import { getSocket } from '@/lib/socket';
 import { chatService } from '@/services/chat.service';
 import { MessageCircle, X, Send, Headphones, ChevronUp } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function CustomerChatWidget() {
     const { user, isAuthenticated } = useAuth();
@@ -79,10 +80,13 @@ export default function CustomerChatWidget() {
             }
         };
         socket.on('receive_message', handleReceive);
+        const handleError = (err: any) => toast.error(err?.message || 'Không gửi được tin nhắn');
+        socket.on('chat_error', handleError);
 
         return () => {
             // Remove only this handler; the socket is shared with other components
             socket.off('receive_message', handleReceive);
+            socket.off('chat_error', handleError);
         };
     }, [isAuthenticated, user]);
 
@@ -186,6 +190,7 @@ export default function CustomerChatWidget() {
                                 value={inputText}
                                 onChange={(e) => setInputText(e.target.value)}
                                 placeholder="Nhập tin nhắn..."
+                                maxLength={2000}
                                 className="flex-1 px-3 py-2 bg-slate-950/80 border border-slate-700/50 rounded-xl text-slate-100 text-sm focus:border-cyan-500 focus:outline-none transition-colors"
                             />
                             <button

@@ -66,21 +66,25 @@ export class AuditInterceptor implements NestInterceptor {
                     entityId = response.id;
                 }
 
-                await this.audit.log(
-                    user.id,
-                    method,
-                    module,
-                    entityId,
-                    {
-                        url,
-                        params,
-                        query,
-                        body,
-                        ip,
-                        agent
-                    },
-                    module // entityType defaults to module name
-                );
+                // AuditLogService.log redacts passwords and tokens from the body before storing it.
+                // A failed audit write must not become an unhandled rejection.
+                await this.audit
+                    .log(
+                        user.id,
+                        method,
+                        module,
+                        entityId,
+                        {
+                            url,
+                            params,
+                            query,
+                            body,
+                            ip,
+                            agent
+                        },
+                        module // entityType defaults to module name
+                    )
+                    .catch(() => undefined);
             })
         );
     }

@@ -1,5 +1,4 @@
-import { loyaltyTierFor } from '../membership/membership.plans';
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
@@ -171,32 +170,38 @@ export class CustomerService {
         return updated;
     }
 
-    //  UPDATE LOYALTY POINTS + TIER
-    /** Atomic increment (the read-then-write version lost points under concurrent calls). */
-    async updateLoyalty(id: string, points: number, actorId?: string) {
-        if (!Number.isFinite(points)) throw new BadRequestException('points must be a number');
-        await this.findOne(id);
-        const { loyaltyPoints } = await this.prisma.customer.update({
-            where: { id },
-            data: { loyaltyPoints: { increment: points } },
-            select: { loyaltyPoints: true }
-        });
-
-        // Points decide the loyalty tier only; the paid plan (membershipTier) is bought separately.
-        const updated = await this.prisma.customer.update({
-            where: { id },
-            data: { loyaltyTier: loyaltyTierFor(Math.max(loyaltyPoints, 0)), ...(loyaltyPoints < 0 && { loyaltyPoints: 0 }) }
-        });
-
-        await this.audit.log(actorId ?? null, 'LOYALTY_UPDATE', 'Customer', id, updated);
-        return updated;
-    }
-
     //  DELETE
+    /**
+     * Only a customer with no history can be deleted. Bookings, invoices, deposits, reviews,
+     * loyalty and membership records point at the customer (required relation), so deleting would
+     * fail (it used to surface as a 500) or orphan accounting records: refuse with 409 and the reason.
+     */
     async delete(id: string, actorId?: string) {
-        await this.audit.log(actorId ?? null, 'DELETE', 'Customer', id);
+        const customer = await this.prisma.customer.findUnique({ where: { id }, select: { id: true } });
+        if (!customer) throw new NotFoundException('Customer not found');
 
-        // Cascade delete is not strong, only delete customer record
+        const [bookings, invoices, deposits, reviews, loyalty, memberships] = await Promise.all([
+            this.prisma.booking.count({ where: { customerId: id } }),
+            this.prisma.invoice.count({ where: { customerId: id } }),
+            this.prisma.deposit.count({ where: { customerId: id } }),
+            this.prisma.review.count({ where: { customerId: id } }),
+            this.prisma.loyaltyTransaction.count({ where: { customerId: id } }),
+            this.prisma.membershipOrder.count({ where: { customerId: id } }),
+        ]);
+        const reasons = [
+            bookings && `${bookings} đơn đặt xe`,
+            invoices && `${invoices} hóa đơn`,
+            deposits && `${deposits} khoản cọc`,
+            reviews && `${reviews} đánh giá`,
+            loyalty && `${loyalty} giao dịch điểm`,
+            memberships && `${memberships} đơn hội viên`,
+        ].filter(Boolean);
+        if (reasons.length) {
+            throw new ConflictException(`Không thể xóa khách hàng đã có lịch sử (${reasons.join(', ')}). Dữ liệu này cần được giữ lại.`);
+        }
+
+        await this.audit.log(actorId ?? null, 'DELETE', 'Customer', id);
+        // Leads that mention the customer are unlinked by Prisma (optional relation).
         return this.prisma.customer.delete({ where: { id } });
     }
 

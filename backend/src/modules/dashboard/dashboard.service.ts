@@ -85,7 +85,7 @@ export class DashboardService {
         const now = new Date();
 
         const [
-            totalBookings, completed, pending, ongoing, confirmed,
+            allBookings, completed, pending, ongoing, confirmed, contracted, cancelled,
             totalCustomers, totalEmployees,
             revenueRows, revenueByMonthRows, bookingsByMonthRows,
             vehiclesByBranchStatus, employeesByBranch, branches, readyVehicleIds,
@@ -95,6 +95,8 @@ export class DashboardService {
             this.count('Booking', { status: 'PENDING' }),
             this.count('Booking', { status: 'ONGOING' }),
             this.count('Booking', { status: 'CONFIRMED' }),
+            this.count('Booking', { status: 'CONTRACTED' }),
+            this.count('Booking', { status: 'CANCELLED' }),
             this.count('Customer'),
             this.count('Employee'),
             // Net of refunds: refunds are stored as negative SUCCESS payments. Raw pipeline so MongoDB can
@@ -110,7 +112,8 @@ export class DashboardService {
             }),
             this.prisma.booking.aggregateRaw({
                 pipeline: [
-                    { $match: { createdAt: { $gte: { $date: since.toISOString() } } } },
+                    // Cancelled bookings (incl. the 30-minute holds that lapse) are not demand that turned into rentals.
+                    { $match: { createdAt: { $gte: { $date: since.toISOString() } }, status: { $ne: 'CANCELLED' } } },
                     { $group: { _id: { $dateToString: { format: '%Y-%m', date: '$createdAt', timezone: TZ } }, bookings: { $sum: 1 } } },
                 ],
             }),
@@ -141,10 +144,19 @@ export class DashboardService {
 
         return {
             generatedAt: now.toISOString(),
-            totalBookings,
+            // Bookings that were not cancelled; cancellations are reported separately.
+            totalBookings: Math.max(0, allBookings - cancelled),
             completedBookings: completed,
             pendingBookings: pending,
-            ongoingBookings: ongoing + confirmed,
+            /** Car handed over, not yet completed. */
+            ongoingBookings: ongoing,
+            /** Confirmed or contracted, car not handed over yet. */
+            upcomingBookings: confirmed + contracted,
+            confirmedBookings: confirmed,
+            contractedBookings: contracted,
+            cancelledBookings: cancelled,
+            cancellationRate: allBookings > 0 ? Math.round((cancelled / allBookings) * 1000) / 10 : 0,
+            bookingsByStatus: { PENDING: pending, CONFIRMED: confirmed, CONTRACTED: contracted, ONGOING: ongoing, COMPLETED: completed, CANCELLED: cancelled },
             revenue: (revenueRows as unknown as { total: number }[])[0]?.total ?? 0,
             totalVehicles,
             availableVehicles: vehicleStatus.AVAILABLE ?? 0,

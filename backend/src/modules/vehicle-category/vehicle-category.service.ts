@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { paginate } from '@/common/utils/pagination';
 import { CreateVehicleCategoryDto } from './dto/create-vehicle-category.dto';
 import { UpdateVehicleCategoryDto } from './dto/update-vehicle-category.dto';
 import { VehicleCategoryQueryDto } from './dto/vehicle-category-query.dto';
@@ -13,9 +14,7 @@ export class VehicleCategoryService {
     ) { }
 
     async findAll(query: VehicleCategoryQueryDto) {
-        const page = Number(query.page) || 1;
-        const limit = Number(query.limit) || 20;
-        const skip = (page - 1) * limit;
+        const { page, limit, skip } = paginate(query);
 
         const where: any = {};
         if (query.search) {
@@ -121,6 +120,12 @@ export class VehicleCategoryService {
 
 
     async delete(id: string, actorId?: string) {
+        const exists = await this.prisma.vehicleCategory.findUnique({ where: { id }, select: { id: true } });
+        if (!exists) throw new NotFoundException('Vehicle category not found');
+        const vehicles = await this.prisma.vehicle.count({ where: { categoryId: id } });
+        if (vehicles > 0) {
+            throw new ConflictException(`Không thể xóa loại xe: còn ${vehicles} xe thuộc loại xe này. Hãy chuyển xe sang loại xe khác trước.`);
+        }
         await this.audit.log(actorId ?? null, 'DELETE', 'VehicleCategory', id);
         return this.prisma.vehicleCategory.delete({ where: { id } });
     }

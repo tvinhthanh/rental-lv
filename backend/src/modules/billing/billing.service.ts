@@ -7,6 +7,7 @@ import { CreatePaymentDto } from './dto/create-payment.dto';
 import { CreateSurchargeDto } from './dto/create-surcharge.dto';
 import { BillingQueryDto } from './dto/billing-query.dto';
 import { randomUUID } from 'crypto';
+import { LoyaltyTransactionService } from '../loyalty-transaction/loyalty-transaction.service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -286,6 +287,8 @@ export class BillingService {
       where: { id: invoiceId },
       data: { surchargeTotal, vatAmount, totalAmount, status },
     });
+    // Loyalty points and totalSpent follow the invoice (earn when PAID, take back on refund/cancel).
+    await LoyaltyTransactionService.syncInvoicePointsTx(tx as Tx, updated, paid);
 
     // A fully paid invoice closes the booking — but only once the car is back.
     // Completing earlier would make the car look free while it is still rented out.

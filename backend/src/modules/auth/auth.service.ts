@@ -12,9 +12,20 @@ import { EmailService } from '../email/email.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterCustomerDto, RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { passwordVersion } from './auth-user';
+import { createHash, randomBytes } from 'crypto';
 import { PrismaService } from '@/prisma/prisma.service';
 import { CreateEmployeeDto } from '../employee/dto/create-employee.dto';
 import { customerSearchTokens } from '../customer/customer-search';
+
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+const RESET_REQUEST_INTERVAL_MS = 60 * 1000;
+
+/** Only the SHA-256 of a reset token is stored, so a DB leak does not give working links. */
+export const hashResetToken = (token: string) => createHash('sha256').update(String(token)).digest('hex');
+
+const frontendUrl = () => (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
 
 @Injectable()
 export class AuthService {
@@ -57,7 +68,9 @@ export class AuthService {
     const payload = {
       sub: user.id,
       email: user.email,
-      role: user.role
+      role: user.role,
+      // Tokens issued before a password change stop working (checked in resolveAuthUser).
+      pv: passwordVersion(user.password)
     };
 
     const accessToken = await this.jwtService.signAsync(payload, {
@@ -132,22 +145,24 @@ export class AuthService {
       role: "EMPLOYEE",
     });
 
-    // 3) Tạo Employee record mapping userId
-    const employee = await this.prisma.employee.create({
-      data: {
-        userId: user.id,
-        fullName: dto.name || empDto.fullName || "",
-        phone: empDto.phone,
-        email: dto.email,
-        nationalId: empDto.nationalId,
-        department: empDto.department,
-        position: empDto.position,
-        salary: empDto.salary,
-        status: empDto.status ?? "ACTIVE",
-        hireDate: empDto.hireDate ? new Date(empDto.hireDate) : undefined,
-        avatarUrl: empDto.avatarUrl,
-        branchId: empDto.branchId,
-      },
+    // UserService.create already made an ACTIVE profile for the EMPLOYEE role; fill in the details.
+    const profile = {
+      fullName: dto.name || empDto.fullName || "",
+      phone: empDto.phone,
+      email: dto.email,
+      nationalId: empDto.nationalId,
+      department: empDto.department,
+      position: empDto.position,
+      salary: empDto.salary,
+      status: empDto.status ?? "ACTIVE",
+      hireDate: empDto.hireDate ? new Date(empDto.hireDate) : undefined,
+      avatarUrl: empDto.avatarUrl,
+      branchId: empDto.branchId,
+    };
+    const employee = await this.prisma.employee.upsert({
+      where: { userId: user.id },
+      update: profile,
+      create: { userId: user.id, ...profile },
     });
 
     return {
@@ -161,57 +176,70 @@ export class AuthService {
     return this.userService.findOne(user.id);
   }
 
+  /**
+   * Step 1 of "forgot password". Always answers the same, whether or not the email exists.
+   * For an active account: a random token is created, only its SHA-256 is stored in
+   * PasswordResetToken (1 hour, single use; earlier tokens of the user are dropped) and the link is
+   * emailed. One request per account per minute, so the endpoint cannot be used to flood a mailbox.
+   */
   async forgotPassword(dto: ForgotPasswordDto) {
-    // Find user by email
-    const user = await this.userService.findByEmail(dto.email);
-    
-    // Always return success message for security (don't reveal if email exists)
-    // In production, you would:
-    // 1. Generate a reset token (JWT with short expiry or random token stored in DB)
-    // 2. Save token to database with expiry time
-    // 3. Send email with reset link containing the token
-    // 4. User clicks link → goes to reset password page → submits new password with token
-    
-    if (user) {
-      // Generate reset token (JWT with 1 hour expiry)
-      const resetToken = await this.jwtService.signAsync(
-        { sub: user.id, email: user.email, type: 'password-reset' },
-        {
-          secret: jwtSecret(),
-          expiresIn: '1h'
-        }
-      );
+    const email = dto.email.trim().toLowerCase();
+    const user = (await this.userService.findByEmail(dto.email)) ?? (email !== dto.email ? await this.userService.findByEmail(email) : null);
 
-      // TODO: In production, save resetToken to database with expiry
-      // await this.prisma.passwordReset.create({
-      //   data: {
-      //     userId: user.id,
-      //     token: resetToken,
-      //     expiresAt: new Date(Date.now() + 3600000) // 1 hour
-      //   }
-      // });
-
-      // TODO: Send email with reset link
-      // await this.emailService.sendPasswordResetEmail(user.email, resetToken);
-
-      // Log the action
-      await this.audit.log(user.id, 'FORGOT_PASSWORD_REQUEST', 'Auth', user.id, {
-        email: dto.email
+    if (user && user.isActive) {
+      const recent = await this.prisma.passwordResetToken.findFirst({
+        where: { userId: user.id, createdAt: { gt: new Date(Date.now() - RESET_REQUEST_INTERVAL_MS) } },
+        select: { id: true }
       });
+      if (!recent) {
+        const token = randomBytes(32).toString('hex');
+        await this.prisma.$transaction([
+          this.prisma.passwordResetToken.deleteMany({ where: { userId: user.id } }),
+          this.prisma.passwordResetToken.create({
+            data: { userId: user.id, token: hashResetToken(token), expiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS) }
+          })
+        ]);
 
-      // The token is not logged: anyone with log access could take over the account.
-      void resetToken;
+        const link = `${frontendUrl()}/auth/reset-password?token=${token}`;
+        // Not awaited: the answer time must not depend on the mail server (or reveal the account).
+        void this.emailService.sendPasswordResetEmail(user.email, link).catch(() => undefined);
+        await this.audit.log(user.id, 'FORGOT_PASSWORD_REQUEST', 'Auth', user.id, { email: user.email });
+      }
     } else {
-      // Log failed attempt (but don't reveal to user)
-      await this.audit.log(null, 'FORGOT_PASSWORD_FAILED', 'Auth', undefined, {
-        email: dto.email
-      });
+      await this.audit.log(null, 'FORGOT_PASSWORD_FAILED', 'Auth', undefined, { email: dto.email });
     }
 
-    // Always return success message (security best practice)
     return {
       message: 'If an account with that email exists, a password reset link has been sent.',
       success: true
     };
+  }
+
+  /**
+   * Step 2: sets the new password from a reset link. The token is consumed atomically (a second use,
+   * or two parallel uses, fail), must not be expired, and every other reset token of the user is
+   * dropped. Changing the password invalidates the access tokens issued before (see passwordVersion).
+   */
+  async resetPassword(dto: ResetPasswordDto) {
+    const invalid = new BadRequestException('Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn');
+    const hashed = hashResetToken(dto.token);
+    const row = await this.prisma.passwordResetToken.findFirst({ where: { token: hashed } });
+    if (!row) throw invalid;
+
+    // Consume first: only one request can delete the row.
+    const { count } = await this.prisma.passwordResetToken.deleteMany({ where: { id: row.id, token: hashed } });
+    if (count !== 1 || row.expiresAt.getTime() <= Date.now()) throw invalid;
+
+    const user = await this.prisma.user.findUnique({ where: { id: row.userId } });
+    if (!user || !user.isActive) throw invalid;
+
+    const password = await bcrypt.hash(dto.newPassword, 10);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: user.id }, data: { password } }),
+      this.prisma.passwordResetToken.deleteMany({ where: { userId: user.id } })
+    ]);
+    await this.audit.log(user.id, 'RESET_PASSWORD', 'Auth', user.id);
+
+    return { success: true, message: 'Đặt lại mật khẩu thành công, vui lòng đăng nhập lại' };
   }
 }

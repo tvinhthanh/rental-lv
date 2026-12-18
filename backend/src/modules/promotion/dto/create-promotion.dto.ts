@@ -1,5 +1,8 @@
-import { IsDateString, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min, ValidateIf } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min, ValidateIf } from 'class-validator';
 
+export const PROMOTION_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
+
+/** Exactly one of discountPercent / discountAmount (checked in the service). */
 export class CreatePromotionDto {
     @IsNotEmpty()
     @IsString()
@@ -39,6 +42,6 @@ export class CreatePromotionDto {
     endDate?: string;
 
     @IsOptional()
-    @IsString()
+    @IsIn(PROMOTION_STATUSES)
     status?: string;
 }

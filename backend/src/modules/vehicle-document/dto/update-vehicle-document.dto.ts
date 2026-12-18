@@ -1,4 +1,4 @@
-import { IsDateString, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsOptional, IsString, ValidateIf } from 'class-validator';
 
 export class UpdateVehicleDocumentDto {
     @IsOptional()
@@ -17,13 +17,17 @@ export class UpdateVehicleDocumentDto {
     @IsString()
     fileUrl?: string;
 
+    /** null or '' clears the date. */
     @IsOptional()
+    @ValidateIf((_, v) => v !== '')
     @IsDateString()
-    issuedAt?: string;
+    issuedAt?: string | null;
 
+    /** null or '' clears the date. */
     @IsOptional()
+    @ValidateIf((_, v) => v !== '')
     @IsDateString()
-    expiresAt?: string;
+    expiresAt?: string | null;
 
     @IsOptional()
     @IsString()

@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
+import { paginate } from '@/common/utils/pagination';
 import { CreateVehicleBrandDto } from './dto/create-vehicle-brand.dto';
 import { UpdateVehicleBrandDto } from './dto/update-vehicle-brand.dto';
 import { VehicleBrandQueryDto } from './dto/vehicle-brand-query.dto';
@@ -13,9 +14,7 @@ export class VehicleBrandService {
     ) { }
 
     async findAll(query: VehicleBrandQueryDto) {
-        const page = Number(query.page) || 1;
-        const limit = Number(query.limit) || 20;
-        const skip = (page - 1) * limit;
+        const { page, limit, skip } = paginate(query);
 
         const where: any = {};
 
@@ -148,6 +147,10 @@ export class VehicleBrandService {
 
     async delete(id: string, actorId?: string) {
         const brand = await this.findOne(id);
+        const vehicles = await this.prisma.vehicle.count({ where: { brandId: id } });
+        if (vehicles > 0) {
+            throw new ConflictException(`Không thể xóa thương hiệu: còn ${vehicles} xe thuộc thương hiệu này. Hãy chuyển xe sang thương hiệu khác trước.`);
+        }
 
         await this.audit.log(actorId ?? null, 'DELETE', 'VehicleBrand', id, brand);
 

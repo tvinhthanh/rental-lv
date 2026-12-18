@@ -9,13 +9,13 @@ import { toast } from "sonner";
 import { vehicleService } from "@/services/vehicle.service";
 import { reviewService } from "@/services/review.service";
 import { customerService } from "@/services/customer.service";
-import { documentService } from "@/services/document.service";
 import { useFormatVND } from "@/hooks/useFormatVND";
 import { useCustomer } from "@/hooks/useCustomer";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import LeadForm from "@/components/lead/LeadForm";
 import { toWebP, getImageLoading } from "@/lib/image-utils";
 import BookingWizard from "@/components/booking/BookingWizard";
+import { effectiveDailyRate } from "@/components/booking/price";
 
 export default function CarDetailPage() {
     const { slug } = useParams();
@@ -28,7 +28,7 @@ export default function CarDetailPage() {
     const [reviewLoading, setReviewLoading] = useState(false);
     const [reviewError, setReviewError] = useState<string | null>(null);
     const [documents, setDocuments] = useState<any[]>([]);
-    const [documentsLoading, setDocumentsLoading] = useState(false);
+    const [documentsLoading] = useState(false);
     const { formatVND } = useFormatVND();
     const router = useRouter();
     const { customer, loading: customerLoading } = useCustomer();
@@ -84,21 +84,9 @@ export default function CarDetailPage() {
 
             setVehicle(data);
             
-            // 🟩 Optimization: Use pre-fetched documents if available
-            if (Array.isArray(data.vehicleDocuments)) {
-                setDocuments(data.vehicleDocuments);
-            } else {
-                setDocumentsLoading(true);
-                documentService.list({ vehicleId: data.id })
-                    .then((docRes) => {
-                        const items = Array.isArray(docRes?.items) ? docRes.items : Array.isArray(docRes) ? docRes : [];
-                        setDocuments(items);
-                    })
-                    .catch((err) => {
-                        console.error("Load documents failed:", err);
-                    })
-                    .finally(() => setDocumentsLoading(false));
-            }
+            // The vehicle detail carries the public view of its documents (type and validity only);
+            // /vehicle-documents itself is staff-only.
+            setDocuments(Array.isArray(data.vehicleDocuments) ? data.vehicleDocuments : []);
             
             // 🟩 Optimization: Use pre-fetched reviews if available
             if (Array.isArray(data.reviews)) {
@@ -153,10 +141,9 @@ export default function CarDetailPage() {
     const isCustomerRole = user?.role === "CUSTOMER" || user?.role === "USER";
     const hasCustomer = !!customer;
 
-    const price =
-        vehicle?.priceList?.dailyRate
-        ? formatVND(vehicle.priceList.dailyRate) + " / ngày"
-        : "—";
+    // Override rate first, like the server (the price list's rate was shown even when the car had its own).
+    const dailyRate = effectiveDailyRate(vehicle);
+    const price = dailyRate ? formatVND(dailyRate) + " / ngày" : "—";
 
     const avgRating =
         vehicle?.rating ||

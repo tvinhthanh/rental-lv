@@ -9,6 +9,20 @@ import { UpdatePageDto } from './dto/update-page.dto';
 export class PageController {
     constructor(private service: PageService) { }
 
+    /** Admin: drafts included. Declared before ':id' so "admin" is not taken for an id. */
+    @AdminOnly()
+    @Get('admin')
+    adminList(@Query() query: PageQueryDto) {
+        return this.service.findAll(query, { includeDrafts: true });
+    }
+
+    @AdminOnly()
+    @Get('admin/:id')
+    adminDetail(@Param('id') id: string) {
+        return this.service.findOne(id, { includeDrafts: true });
+    }
+
+    /** Public: published pages only. */
     @Get()
     list(@Query() query: PageQueryDto) {
         return this.service.findAll(query);

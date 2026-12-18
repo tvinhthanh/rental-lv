@@ -48,7 +48,13 @@ export class ChatService {
             const customerId = msg.senderRole === 'CUSTOMER' ? msg.senderId : msg.receiverId;
             if (!customerId) continue;
 
-            if (!conversationsMap.has(customerId)) {
+            const existing = conversationsMap.get(customerId);
+            if (existing) {
+                // Latest message was a staff reply: take the customer's name from their own message.
+                if (msg.senderRole === 'CUSTOMER' && existing.customerName === 'Khách hàng') existing.customerName = msg.senderName;
+                continue;
+            }
+            {
                 conversationsMap.set(customerId, {
                     customerId,
                     customerName: msg.senderRole === 'CUSTOMER' ? msg.senderName : 'Khách hàng',

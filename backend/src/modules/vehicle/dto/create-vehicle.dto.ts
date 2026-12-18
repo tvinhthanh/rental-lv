@@ -1,4 +1,5 @@
-import { IsArray, IsBoolean, IsInt, IsNumber, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { IsIn, IsArray, IsBoolean, IsInt, IsNumber, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { MANUAL_VEHICLE_STATUSES } from '../vehicle-status';
 
 export class CreateVehicleDto {
     @IsString()
@@ -45,9 +46,10 @@ export class CreateVehicleDto {
     @Min(0)
     mileage?: number;
 
+    /** Create: AVAILABLE or a manual hold. Update: a change must be a manual status (the current one may be echoed back). */
     @IsOptional()
-    @IsString()
-    status?: string; // AVAILABLE / RENTED / ...
+    @IsIn(MANUAL_VEHICLE_STATUSES)
+    status?: string;
 
     @IsOptional()
     @IsString()

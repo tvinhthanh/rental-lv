@@ -1,6 +1,7 @@
-import { IsEnum } from 'class-validator';
+import { IsIn } from 'class-validator';
+import { ROLES } from '@/common/access/access';
 
 export class UpdateRoleDto {
-    @IsEnum(['ADMIN', 'STAFF', 'CUSTOMER'])
+    @IsIn(ROLES)
     role!: string;
 }

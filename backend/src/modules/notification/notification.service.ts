@@ -1,5 +1,5 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { AuthUser, isStaff } from '@/common/access/access';
+import { AuthUser, isAdmin } from '@/common/access/access';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
@@ -17,7 +17,7 @@ export class NotificationService {
 
     async findAll(query: NotificationQueryDto) {
         const page = Number(query.page) > 0 ? Number(query.page) : 1;
-        const limit = Number(query.limit) > 0 ? Number(query.limit) : 20;
+        const limit = Math.min(Number(query.limit) > 0 ? Number(query.limit) : 20, 100);
         const skip = (page - 1) * limit;
 
         const where: any = {};
@@ -106,14 +106,14 @@ export class NotificationService {
             });
         }
 
-        await this.audit.log(null, 'CREATE', 'Notification', notification.id, notification);
+        await this.audit.log(null, 'CREATE', 'Notification', notification.id, { userId: dto.userId, title: dto.title });
         return notification;
     }
 
-    /** Same as findOne, but only the recipient or staff may see it. */
+    /** Same as findOne, but only the recipient or an admin may see / change / delete it. */
     async findOneFor(id: string, user: AuthUser) {
         const notification = await this.findOne(id);
-        if (!isStaff(user) && notification.userId !== user.id) throw new ForbiddenException();
+        if (!isAdmin(user) && notification.userId !== user.id) throw new ForbiddenException();
         return notification;
     }
 
@@ -165,10 +165,7 @@ export class NotificationService {
             }
         });
 
-        await this.audit.log(actorId ?? null, 'UPDATE', 'Notification', id, {
-            before: existing,
-            after: notification
-        });
+        await this.audit.log(actorId ?? null, 'UPDATE', 'Notification', id, { from: existing.status, to: notification.status });
         return notification;
     }
 

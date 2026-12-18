@@ -60,7 +60,7 @@ export default function CustomersPage() {
             toast.success("Đã xóa khách hàng");
             queryClient.invalidateQueries({ queryKey: ["admin-customers"] });
         },
-        onError: (err: any) => toast.error(err?.response?.data?.message || "Xóa thất bại"),
+        onError: (err: any) => toast.error(err?.message || err?.response?.data?.message || "Xóa thất bại"),
     });
 
     return (

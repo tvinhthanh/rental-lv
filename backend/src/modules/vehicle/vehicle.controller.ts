@@ -3,6 +3,7 @@ import { VehicleService } from './vehicle.service';
 import { VehicleQueryDto } from './dto/vehicle-query.dto';
 import { CreateVehicleDto } from './dto/create-vehicle.dto';
 import { UpdateVehicleDto } from './dto/update-vehicle.dto';
+import { UpdateVehicleStatusDto } from './dto/vehicle-status.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -36,13 +37,15 @@ export class VehicleController {
         return this.service.update(id, dto, user?.id);
     }
 
+    /** Manual holds only (AVAILABLE / UNAVAILABLE / INACTIVE / RETIRED); RENTED and MAINTENANCE are derived. */
     @Patch(':id/status')
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ADMIN')
-    updateStatus(@Param('id') id: string, @Body() body: { status: string }, @CurrentUser() user: any) {
+    updateStatus(@Param('id') id: string, @Body() body: UpdateVehicleStatusDto, @CurrentUser() user: any) {
         return this.service.updateStatus(id, body.status, user?.id);
     }
 
+    /** Hard delete only for a car with no history; one with bookings/maintenance/reviews is retired instead. */
     @Delete(':id')
     @UseGuards(JwtAuthGuard, RolesGuard)
     @Roles('ADMIN')

@@ -1,8 +1,10 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateReturnReportDto } from './dto/create-return-report.dto';
 import { BillingService, RETURN_SURCHARGE_TYPES } from '../billing/billing.service';
+import { clearVehicleCache, syncVehicleStatus } from '../vehicle/vehicle-status';
+import { RedisService } from '@/shared/redis/redis.service';
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -17,7 +19,8 @@ export class ReturnReportService {
     constructor(
         private prisma: PrismaService,
         private audit: AuditLogService,
-        private billing: BillingService
+        private billing: BillingService,
+        @Optional() private redis?: RedisService
     ) { }
 
     async findByBooking(bookingId: string) {
@@ -147,6 +150,8 @@ export class ReturnReportService {
             if (Object.keys(vehicleData).length) {
                 await tx.vehicle.update({ where: { id: booking.vehicleId }, data: vehicleData });
             }
+            // The car is back: no longer RENTED (AVAILABLE, or MAINTENANCE if a ticket is due; manual holds kept).
+            await syncVehicleStatus(tx, booking.vehicleId);
 
             // Invoice subtotal = base amount, discount counted once (it used to start from the
             // already-discounted total and subtract the discount again).
@@ -181,6 +186,7 @@ export class ReturnReportService {
             return { report, existing };
         });
 
+        await clearVehicleCache(this.redis);
         if (existing) await this.audit.log(actorId ?? null, 'UPDATE', 'ReturnReport', existing.id, { before: existing, after: report });
         else await this.audit.log(actorId ?? null, 'CREATE', 'ReturnReport', report.id, report);
         return report;

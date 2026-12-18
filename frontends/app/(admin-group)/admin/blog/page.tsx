@@ -23,7 +23,7 @@ export default function AdminBlogPage() {
 
     const loadPosts = async () => {
         try {
-            const res = await blogService.listPosts({ search, limit: 100 });
+            const res = await blogService.adminListPosts({ search, limit: 100 });
             const items = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : [];
             setPosts(items);
         } catch (err: any) {

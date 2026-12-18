@@ -5,6 +5,10 @@ import { RedisService } from '@/shared/redis/redis.service';
 import { CreateVehicleDocumentDto } from './dto/create-vehicle-document.dto';
 import { UpdateVehicleDocumentDto } from './dto/update-vehicle-document.dto';
 import { VehicleDocumentQueryDto } from './dto/vehicle-document-query.dto';
+import { paginate } from '@/common/utils/pagination';
+
+/** undefined → leave unchanged; null or '' → clear; otherwise the date. */
+const dateOrClear = (v: string | null | undefined) => (v === undefined ? undefined : v === null || v === '' ? null : new Date(v));
 
 @Injectable()
 export class VehicleDocumentService {
@@ -26,12 +30,12 @@ export class VehicleDocumentService {
         }
     }
 
-    async findAll(query: VehicleDocumentQueryDto) {
-        const page = Number(query.page) > 0 ? Number(query.page) : 1;
-        const limit = Number(query.limit) > 0 ? Number(query.limit) : 20;
-        const skip = (page - 1) * limit;
+    /** branchId: limit to vehicles stationed at this branch (employees). */
+    async findAll(query: VehicleDocumentQueryDto, branchId?: string) {
+        const { page, limit, skip } = paginate(query);
 
         const where: any = {};
+        if (branchId) where.vehicle = { is: { branchId } };
 
         if (query.vehicleId) where.vehicleId = query.vehicleId;
         if (query.docType) where.docType = query.docType;
@@ -68,7 +72,7 @@ export class VehicleDocumentService {
         const doc = await this.prisma.vehicleDocument.findUnique({
             where: { id },
             include: {
-                vehicle: true
+                vehicle: { select: { id: true, name: true, licensePlate: true, branchId: true } }
             }
         });
         if (!doc) throw new NotFoundException('Vehicle document not found');
@@ -96,7 +100,7 @@ export class VehicleDocumentService {
                 notes: dto.notes
             },
             include: {
-                vehicle: true
+                vehicle: { select: { id: true, name: true, licensePlate: true, branchId: true } }
             }
         });
 
@@ -115,12 +119,13 @@ export class VehicleDocumentService {
                 documentName: dto.documentName,
                 number: dto.number,
                 fileUrl: dto.fileUrl,
-                issuedAt: dto.issuedAt ? new Date(dto.issuedAt) : undefined,
-                expiresAt: dto.expiresAt ? new Date(dto.expiresAt) : undefined,
+                // null or '' clears the date (it used to be ignored, so an expiry could never be removed).
+                issuedAt: dateOrClear(dto.issuedAt),
+                expiresAt: dateOrClear(dto.expiresAt),
                 notes: dto.notes
             },
             include: {
-                vehicle: true
+                vehicle: { select: { id: true, name: true, licensePlate: true, branchId: true } }
             }
         });
 

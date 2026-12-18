@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '@/prisma/prisma.service';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateBranchDto } from './dto/create-branch.dto';
 import { UpdateBranchDto } from './dto/update-branch.dto';
 import { BranchQueryDto } from './dto/branch-query.dto';
 import { slugify } from "@/utils/slugify";
+import { paginate } from "@/common/utils/pagination";
 
 @Injectable()
 export class BranchService {
@@ -14,9 +15,7 @@ export class BranchService {
     ) { }
 
     async findAll(query: BranchQueryDto) {
-        const page = Number(query.page) || 1;
-        const limit = Number(query.limit) || 20;
-        const skip = (page - 1) * limit;
+        const { page, limit, skip } = paginate(query);
 
         const where: any = {};
 
@@ -130,8 +129,47 @@ export class BranchService {
         return branch;
     }
 
+    /**
+     * Hard delete only for a branch with no history. Vehicles and active staff must be moved first
+     * (409 with the reason); a branch with past bookings / return reports is deactivated instead
+     * (isActive=false), since deleting it would break or unlink those records.
+     */
     async delete(branchId: string, actorId?: string) {
-        await this.audit.log(actorId ?? null, 'DELETE', 'Branch', branchId);
+        const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, name: true, isActive: true } });
+        if (!branch) throw new NotFoundException('Branch not found');
+
+        const [vehicles, activeEmployees, activeBookings] = await Promise.all([
+            this.prisma.vehicle.count({ where: { branchId } }),
+            this.prisma.employee.count({ where: { branchId, status: 'ACTIVE' } }),
+            this.prisma.booking.count({
+                where: { OR: [{ branchId }, { returnBranchId: branchId }], status: { in: ['PENDING', 'CONFIRMED', 'CONTRACTED', 'ONGOING'] } },
+            }),
+        ]);
+        if (vehicles || activeEmployees || activeBookings) {
+            const reasons = [
+                vehicles && `${vehicles} xe`,
+                activeEmployees && `${activeEmployees} nhân viên đang làm việc`,
+                activeBookings && `${activeBookings} đơn đặt xe đang hoạt động`,
+            ].filter(Boolean).join(', ');
+            throw new ConflictException(`Không thể xóa chi nhánh: còn ${reasons}. Hãy chuyển hoặc xử lý trước.`);
+        }
+
+        const [bookings, returnReports, employees] = await Promise.all([
+            this.prisma.booking.count({ where: { OR: [{ branchId }, { returnBranchId: branchId }] } }),
+            this.prisma.returnReport.count({ where: { returnBranchId: branchId } }),
+            this.prisma.employee.count({ where: { branchId } }),
+        ]);
+        if (bookings || returnReports || employees) {
+            const updated = await this.prisma.branch.update({ where: { id: branchId }, data: { isActive: false } });
+            await this.audit.log(actorId ?? null, 'DEACTIVATE', 'Branch', branchId, { reason: 'delete-with-history', bookings, returnReports, employees });
+            return {
+                ...updated,
+                deactivated: true,
+                message: `Chi nhánh đã có lịch sử (${bookings} đơn, ${employees} hồ sơ nhân viên) nên không xóa hẳn được. Chi nhánh đã được chuyển sang ngừng hoạt động.`,
+            };
+        }
+
+        await this.audit.log(actorId ?? null, 'DELETE', 'Branch', branchId, branch);
         return this.prisma.branch.delete({ where: { id: branchId } });
     }
 }

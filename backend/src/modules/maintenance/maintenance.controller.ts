@@ -28,19 +28,19 @@ export class MaintenanceController {
     @Post()
     async create(@Body() dto: CreateMaintenanceDto, @CurrentUser() user: AuthUser) {
         await this.access.assertVehicleInStaffBranch(user, dto.vehicleId);
-        return this.service.create(dto);
+        return this.service.create(dto, user.id);
     }
 
     @Put(':id')
     async update(@Param('id') id: string, @Body() dto: UpdateMaintenanceDto, @CurrentUser() user: AuthUser) {
         await this.access.assertMaintenanceInStaffBranch(user, id);
-        return this.service.update(id, dto);
+        return this.service.update(id, dto, user.id);
     }
 
     @Delete(':id')
     async delete(@Param('id') id: string, @CurrentUser() user: AuthUser) {
         await this.access.assertMaintenanceInStaffBranch(user, id);
-        return this.service.delete(id);
+        return this.service.delete(id, user.id);
     }
 
     @Get('branch/:branchId')
@@ -52,6 +52,6 @@ export class MaintenanceController {
     @Patch(':id/complete')
     async complete(@Param('id') id: string, @CurrentUser() user: AuthUser) {
         await this.access.assertMaintenanceInStaffBranch(user, id);
-        return this.service.completeMaintenance(id);
+        return this.service.completeMaintenance(id, user.id);
     }
 }

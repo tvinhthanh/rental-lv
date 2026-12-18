@@ -16,7 +16,8 @@ export default function UserModal({ selected, onClose }: Props) {
         email: "",
         name: "",
         password: "",
-        role: "USER",
+        phone: "",
+        role: "CUSTOMER",
         isActive: true,
     });
 
@@ -26,7 +27,8 @@ export default function UserModal({ selected, onClose }: Props) {
                 email: selected.email ?? "",
                 name: selected.name ?? "",
                 password: "",
-                role: selected.role ?? "USER",
+                phone: "",
+                role: selected.role === "USER" ? "CUSTOMER" : selected.role ?? "CUSTOMER",
                 isActive: selected.isActive ?? true,
             });
         } else {
@@ -34,7 +36,8 @@ export default function UserModal({ selected, onClose }: Props) {
                 email: "",
                 name: "",
                 password: "",
-                role: "USER",
+                phone: "",
+                role: "CUSTOMER",
                 isActive: true,
             });
         }
@@ -56,6 +59,7 @@ export default function UserModal({ selected, onClose }: Props) {
 
             if (!form.password) throw new Error("Mật khẩu là bắt buộc đối với người dùng mới");
             payload.password = form.password;
+            if (form.role === "CUSTOMER" && form.phone.trim()) payload.phone = form.phone.trim();
             return userService.create(payload);
         },
         onSuccess: () => {
@@ -124,9 +128,25 @@ export default function UserModal({ selected, onClose }: Props) {
                         >
                             <option value="ADMIN">Quản trị viên (ADMIN)</option>
                             <option value="EMPLOYEE">Nhân viên (EMPLOYEE)</option>
-                            <option value="USER">Khách hàng (USER)</option>
+                            <option value="CUSTOMER">Khách hàng (CUSTOMER)</option>
                         </select>
+                        <p className="text-xs text-slate-500 mt-1">
+                            Nhân viên: hồ sơ nhân viên được tạo/kích hoạt tự động, cần gán chi nhánh ở trang Nhân viên.
+                            Đổi khỏi vai trò nhân viên sẽ khóa hồ sơ nhân viên.
+                        </p>
                     </div>
+
+                    {!selected && form.role === "CUSTOMER" && (
+                        <div>
+                            <label className="text-xs text-slate-400 mb-1 block">Số điện thoại (hồ sơ khách hàng)</label>
+                            <input
+                                className="input-dark w-full"
+                                value={form.phone}
+                                placeholder="0xxxxxxxxx"
+                                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                            />
+                        </div>
+                    )}
 
                     <div className="flex items-center gap-2 cursor-pointer">
                         <input

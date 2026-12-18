@@ -3,6 +3,7 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/ui/use-debounce";
 import { vehicleCategoryService } from "@/services/vehicle-category.service";
+import { toast } from "sonner";
 import { useState, useCallback, useEffect } from "react";
 import CategoryModal from "./_component/category-modal";
 import CategoryCard from "./_component/CategoryCard";
@@ -55,7 +56,14 @@ export default function VehicleCategoryPage() {
 
     async function handleDelete(id: string) {
         if (!confirm("Bạn có chắc muốn xóa danh mục này?")) return;
-        await vehicleCategoryService.delete(id);
+        try {
+            await vehicleCategoryService.delete(id);
+            toast.success("Đã xóa danh mục");
+        } catch (err: any) {
+            const msg = err?.message;
+            toast.error(Array.isArray(msg) ? msg.join(", ") : msg || "Xóa thất bại");
+            return;
+        }
         refetch();
     }
 

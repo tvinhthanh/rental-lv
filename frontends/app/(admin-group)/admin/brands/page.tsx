@@ -3,6 +3,7 @@
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/ui/use-debounce";
 import { brandService } from "@/services/brand.service";
+import { toast } from "sonner";
 import { useState, useCallback, useEffect } from "react";
 import BrandModal from "./_components/brand-modal";
 import BrandCard from "./_components/BrandCard";
@@ -56,7 +57,14 @@ export default function BrandPage() {
     async function handleDelete(id: string) {
         if (!confirm("Bạn có chắc muốn xóa thương hiệu này?")) return;
 
-        await brandService.delete(id);
+        try {
+            await brandService.delete(id);
+            toast.success("Đã xóa thương hiệu");
+        } catch (err: any) {
+            const msg = err?.message;
+            toast.error(Array.isArray(msg) ? msg.join(", ") : msg || "Xóa thất bại");
+            return;
+        }
         queryClient.invalidateQueries({ queryKey: ["brands"] });
     }
 

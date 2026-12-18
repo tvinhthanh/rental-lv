@@ -1,4 +1,5 @@
-import { MaxLength, IsNumber, IsOptional, IsString } from 'class-validator';
+import { MaxLength, IsBoolean, IsNumber, IsOptional, IsPositive, IsString, Max, Min } from 'class-validator';
+import { MAX_RATE } from './create-pricelist.dto';
 
 export class UpdatePriceListDto {
     @IsOptional()
@@ -21,20 +22,29 @@ export class UpdatePriceListDto {
 
     @IsOptional()
     @IsNumber()
+    @IsPositive()
+    @Max(MAX_RATE)
     dailyRate?: number;
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
+    @Max(MAX_RATE)
     hourlyRate?: number;
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
+    @Max(MAX_RATE)
     weekendRate?: number;
 
     @IsOptional()
     @IsNumber()
+    @Min(0)
+    @Max(MAX_RATE)
     holidayRate?: number;
 
     @IsOptional()
+    @IsBoolean()
     isActive?: boolean;
 }

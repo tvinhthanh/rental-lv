@@ -1,39 +1,50 @@
-import { AdminOnly, Authenticated, Staff } from '@/common/access/decorators';
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { AdminOnly } from '@/common/access/decorators';
+import { AuthUser, isStaff } from '@/common/access/access';
+import { Body, Controller, Delete, Get, Param, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PromotionService } from './promotion.service';
 import { PromotionQueryDto } from './dto/promotion-query.dto';
 import { CreatePromotionDto } from './dto/create-promotion.dto';
 import { UpdatePromotionDto } from './dto/update-promotion.dto';
+import { OptionalJwtAuthGuard } from './optional-jwt.guard';
 
 @Controller('promotions')
 export class PromotionController {
     constructor(private service: PromotionService) { }
 
+    /**
+     * Staff see every promotion with its usage counters. Everyone else (anonymous or customer)
+     * only sees promotions usable today, with the fields a customer needs.
+     */
     @Get()
-    list(@Query() query: PromotionQueryDto) {
-        return this.service.findAll(query);
+    @UseGuards(OptionalJwtAuthGuard)
+    list(@Query() query: PromotionQueryDto, @CurrentUser() user?: AuthUser | null) {
+        if (isStaff(user)) return this.service.findAll(query);
+        return this.service.findPublic(query);
     }
 
     @Get(':id')
-    detail(@Param('id') id: string) {
-        return this.service.findOne(id);
+    @UseGuards(OptionalJwtAuthGuard)
+    detail(@Param('id') id: string, @CurrentUser() user?: AuthUser | null) {
+        if (isStaff(user)) return this.service.findOne(id);
+        return this.service.findOnePublic(id);
     }
 
     @AdminOnly()
     @Post()
-    create(@Body() dto: CreatePromotionDto) {
-        return this.service.create(dto);
+    create(@Body() dto: CreatePromotionDto, @CurrentUser() user: AuthUser) {
+        return this.service.create(dto, user?.id);
     }
 
     @AdminOnly()
     @Put(':id')
-    update(@Param('id') id: string, @Body() dto: UpdatePromotionDto) {
-        return this.service.update(id, dto);
+    update(@Param('id') id: string, @Body() dto: UpdatePromotionDto, @CurrentUser() user: AuthUser) {
+        return this.service.update(id, dto, user?.id);
     }
 
     @AdminOnly()
     @Delete(':id')
-    delete(@Param('id') id: string) {
-        return this.service.delete(id);
+    delete(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+        return this.service.delete(id, user?.id);
     }
 }

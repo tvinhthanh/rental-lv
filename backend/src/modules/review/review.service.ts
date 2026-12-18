@@ -4,6 +4,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewQueryDto } from './dto/review-query.dto';
+import { paginate } from '@/common/utils/pagination';
 
 /** What any visitor may see of a review: never the reviewer's documents, contact or booking money. */
 const REVIEW_INCLUDE = {
@@ -20,9 +21,7 @@ export class ReviewService {
     ) { }
 
     async findAll(query: ReviewQueryDto) {
-        const page = Number(query.page) > 0 ? Number(query.page) : 1;
-        const limit = Number(query.limit) > 0 ? Number(query.limit) : 20;
-        const skip = (page - 1) * limit;
+        const { page, limit, skip } = paginate(query);
 
         const where: any = {};
 
@@ -60,33 +59,32 @@ export class ReviewService {
         return review;
     }
 
-    async create(dto: CreateReviewDto, actorId?: string) {
-        // Validate booking exists if provided
-        if (dto.bookingId) {
-            const booking = await this.prisma.booking.findUnique({
-                where: { id: dto.bookingId }
-            });
-            if (!booking) {
-                throw new BadRequestException('Booking not found');
-            }
-            if (booking.status !== 'COMPLETED') {
-                throw new BadRequestException('Only completed bookings can be reviewed');
-            }
-            // The review is about the car that was actually rented.
-            dto.vehicleId = booking.vehicleId;
-            dto.customerId = booking.customerId;
-            // Check if review already exists for this booking
-            const existingReview = await this.prisma.review.findUnique({
-                where: { bookingId: dto.bookingId }
-            });
-            if (existingReview) {
-                throw new BadRequestException('Review already exists for this booking');
-            }
+    /** A review always belongs to a COMPLETED booking; customer and vehicle are taken from it. */
+    async create(dto: CreateReviewDto, actorId?: string, opts: { onBehalf?: boolean } = {}) {
+        if (!dto.bookingId) throw new BadRequestException('bookingId is required');
+        const booking = await this.prisma.booking.findUnique({
+            where: { id: dto.bookingId }
+        });
+        if (!booking) {
+            throw new BadRequestException('Booking not found');
+        }
+        if (booking.status !== 'COMPLETED') {
+            throw new BadRequestException('Only completed bookings can be reviewed');
+        }
+        // The review is about the car that was actually rented, by the customer who rented it.
+        const vehicleId = booking.vehicleId;
+        const customerId = booking.customerId;
+        // Check if review already exists for this booking
+        const existingReview = await this.prisma.review.findUnique({
+            where: { bookingId: dto.bookingId }
+        });
+        if (existingReview) {
+            throw new BadRequestException('Review already exists for this booking');
         }
 
         // Validate customer exists
         const customer = await this.prisma.customer.findUnique({
-            where: { id: dto.customerId }
+            where: { id: customerId }
         });
         if (!customer) {
             throw new BadRequestException('Customer not found');
@@ -94,7 +92,7 @@ export class ReviewService {
 
         // Validate vehicle exists
         const vehicle = await this.prisma.vehicle.findUnique({
-            where: { id: dto.vehicleId }
+            where: { id: vehicleId }
         });
         if (!vehicle) {
             throw new BadRequestException('Vehicle not found');
@@ -103,8 +101,8 @@ export class ReviewService {
         const review = await this.prisma.review.create({
             data: {
                 bookingId: dto.bookingId,
-                customerId: dto.customerId,
-                vehicleId: dto.vehicleId,
+                customerId: customerId,
+                vehicleId: vehicleId,
                 rating: dto.rating,
                 comment: dto.comment
             },
@@ -112,9 +110,9 @@ export class ReviewService {
         });
 
         // Update vehicle rating and review count
-        await this.updateVehicleRating(dto.vehicleId);
+        await this.updateVehicleRating(vehicleId);
 
-        await this.audit.log(actorId ?? null, 'CREATE', 'Review', review.id, review);
+        await this.audit.log(actorId ?? null, 'CREATE', 'Review', review.id, { ...review, source: opts.onBehalf ? 'STAFF' : 'CUSTOMER' });
         return review;
     }
 

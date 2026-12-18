@@ -265,3 +265,50 @@ Backend hiện chưa có test tự động (0 file `*.spec.ts`). Nên viết tes
 - Nâng gói hội viên giữ giá trị phần còn lại của gói cũ; đơn gói thấp xác nhận muộn không hạ gói đang chạy.
 
 Kiểm tra: kiểm qua API trên backend local với dữ liệu `[AUDIT-TEST]` (đã xóa hết), thêm 14 test (tổng 210 test, đều qua). Lúc kiểm DB chưa có đánh giá nào, nên phần đánh giá chỉ kiểm được cấu trúc trả về rỗng và qua đọc code.
+
+## Đợt năm (18/12/2026): 25 lỗi trung bình và nhỏ còn lại
+
+Đã sửa 22 lỗi, 3 lỗi sửa một phần. Trạng thái từng lỗi ghi trong bảng tóm tắt của [audit-pricing-loyalty.md](audit-pricing-loyalty.md) và [audit-vehicle-user-access.md](audit-vehicle-user-access.md).
+
+**Chính**
+- **Giá:** mỗi ngày tính theo giá ngày thường, cuối tuần, ngày lễ, hoặc theo giờ cho phần lẻ; sau đó áp tối đa một quy tắc giá. Bảng giá đã ngưng thì bị từ chối. Trang đặt xe hiện đúng giá server tính, qua `POST /bookings/quote`. Bảng giá và quy tắc giá có kiểm miền giá trị.
+- **Khuyến mãi:**
+  - danh sách công khai chỉ hiện mã còn dùng được;
+  - mỗi khách dùng một mã một lần;
+  - tạo đơn, sửa đơn và báo giá dùng chung một cách tính giảm giá.
+- **Đặt xe:**
+  - giấy tờ xe phải còn hạn đến ngày trả, kiểm lại khi bàn giao;
+  - chi nhánh ngừng hoạt động không nhận đặt xe và xe của chi nhánh đó không hiện cho khách;
+  - không đặt được trùng lịch bảo dưỡng.
+- **Xe:**
+  - trạng thái xe được tính lại từ phiếu bảo dưỡng và từ bàn giao, trả xe;
+  - bàn giao chuyển xe sang `RENTED`;
+  - trạng thái nhập tay chỉ nhận giá trị hợp lệ;
+  - xóa xe, chi nhánh, khách đã có lịch sử thì trả 409 hoặc chuyển sang ngưng dùng, không còn lỗi 500.
+- **Dashboard:** không đếm đơn đã hủy; tách "đang thuê" và "sắp nhận xe".
+- **Bảo mật:**
+  - giới hạn tần suất dùng IP thật, `X-Forwarded-For` chỉ được tin khi đặt `TRUST_PROXY`;
+  - giới hạn số lần đăng nhập sai;
+  - giấy tờ xe, bài blog nháp, thông báo của người khác không còn công khai;
+  - nhật ký audit không lưu mật khẩu hay token;
+  - chat: khách chỉ nhắn được cho kênh hỗ trợ.
+- **Tài khoản:**
+  - quên mật khẩu chạy đủ luồng: link qua email, token dùng một lần, hết hạn sau 1 giờ; đổi mật khẩu thì token đăng nhập cũ mất hiệu lực;
+  - vai trò thống nhất ADMIN, EMPLOYEE, CUSTOMER.
+- **Điểm thưởng:** tự cộng khi hóa đơn được thanh toán, không cộng trùng, trừ lại khi hoàn tiền. Sửa điểm tay chỉ admin làm được và phải ghi lý do. Route cũ `PATCH /customers/:id/loyalty/:points` sửa điểm mà không ghi sổ, nay đã bỏ.
+- **Marketing:**
+  - điều kiện phân khúc chỉ nhận một danh sách trường cố định;
+  - không chạy một chiến dịch hai lần;
+  - `scheduledAt` có tác dụng.
+- **Phân trang:** `page` nhỏ hơn 1 được hiểu là 1; `limit` tối đa 1000 cho toàn hệ thống và 100 ở các danh sách công khai.
+
+**Còn lại**
+- Đổi điểm chưa thành tiền giảm trên đơn: cần thêm cài đặt quy đổi điểm sang tiền.
+- Giới hạn lượt dùng khác nhau cho từng mã khuyến mãi, và cờ khách đồng ý nhận email marketing: đều cần thêm trường vào schema.
+- Form admin khuyến mãi và quy tắc giá chưa xóa được ngày kết thúc, giới hạn lượt dùng hay số tiền khi để trống ô; API thì đã làm được.
+- Hủy đơn đặt hóa đơn sang `CANCELLED` mà không tính lại, nên một hóa đơn đã trả hết bằng tiền cọc vẫn giữ điểm thưởng.
+- 6 dòng nhật ký audit cũ còn chứa hash mật khẩu: chạy `node scripts/scrub-audit-secrets.js --apply` trong `backend` để xóa.
+- Lịch xe trống công khai chưa hiện những ngày xe đi bảo dưỡng. Xe đang kẹt ở `MAINTENANCE` mà không có phiếu mở chỉ được sửa khi phiếu của xe thay đổi hoặc admin đặt lại trạng thái.
+- Chỉ một xe được để trống slug, do slug có chỉ mục unique.
+
+Kiểm tra: 352 test đều qua, tsc ở backend và frontend sạch. Mỗi lỗi đã được kiểm qua API với dữ liệu `[AUDIT-TEST]`, dữ liệu này đã xóa hết.

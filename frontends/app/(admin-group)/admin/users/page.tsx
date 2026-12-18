@@ -78,7 +78,7 @@ export default function UsersPage() {
                                 <td className="p-3">{u.email}</td>
                                 <td className="p-3">{u.name ?? "-"}</td>
                                 <td className="p-3 font-semibold">
-                                    {u.role === "ADMIN" ? "Quản trị viên" : u.role === "EMPLOYEE" ? "Nhân viên" : u.role === "USER" ? "Khách hàng" : u.role}
+                                    {u.role === "ADMIN" ? "Quản trị viên" : u.role === "EMPLOYEE" ? "Nhân viên" : u.role === "CUSTOMER" || u.role === "USER" ? "Khách hàng" : u.role}
                                 </td>
                                 <td className="p-3">
                                     {u.isActive ? (

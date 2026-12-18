@@ -42,6 +42,20 @@ export class BlogController {
     }
 
     // ====== POSTS ======
+    /** Admin list: drafts included, optional ?status= filter. */
+    @AdminOnly()
+    @Get('admin/posts')
+    adminListPosts(@Query() query: BlogPostQueryDto) {
+        return this.service.listPosts(query, { includeDrafts: true });
+    }
+
+    @AdminOnly()
+    @Get('admin/posts/:id')
+    adminPostDetail(@Param('id') id: string) {
+        return this.service.getPost(id, { includeDrafts: true });
+    }
+
+    /** Public: published posts only. */
     @Get('posts')
     listPosts(@Query() query: BlogPostQueryDto) {
         return this.service.listPosts(query);

@@ -52,11 +52,8 @@ export class CustomerController {
         return this.service.update(id, dto, user.id);
     }
 
-    @Patch(':id/loyalty/:points')
-    @Staff()
-    updateLoyalty(@Param('id') id: string, @Param('points') points: number, @CurrentUser() user: AuthUser) {
-        return this.service.updateLoyalty(id, Number(points), user.id);
-    }
+    // Points change only through /loyalty-transactions (admin, reason required, ledger + tier in one
+    // transaction). The old PATCH :id/loyalty/:points moved the balance without a ledger row.
 
     @Delete(':id')
     @AdminOnly()

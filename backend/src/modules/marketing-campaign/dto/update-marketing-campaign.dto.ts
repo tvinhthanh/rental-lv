@@ -1,4 +1,5 @@
-import { IsOptional, IsString, IsDateString } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsDateString } from 'class-validator';
+import { SETTABLE_STATUSES } from '../campaign-status';
 
 export class UpdateMarketingCampaignDto {
     @IsOptional()
@@ -13,8 +14,9 @@ export class UpdateMarketingCampaignDto {
     @IsString()
     templateId?: string;
 
+    /** DRAFT, SCHEDULED (needs a future scheduledAt) or CANCELLED; RUNNING/COMPLETED/FAILED are set by the server. */
     @IsOptional()
-    @IsString()
+    @IsIn(SETTABLE_STATUSES)
     status?: string;
 
     @IsOptional()

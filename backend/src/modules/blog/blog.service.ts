@@ -7,6 +7,10 @@ import { UpdateBlogCategoryDto } from './dto/update-blog-category.dto';
 import { BlogPostQueryDto } from './dto/blog-post-query.dto';
 import { CreateBlogPostDto } from './dto/create-blog-post.dto';
 import { UpdateBlogPostDto } from './dto/update-blog-post.dto';
+import { paginate } from '@/common/utils/pagination';
+
+/** Author as shown on the site: never the employee record (ID number, salary, contacts, user id). */
+const AUTHOR_SELECT = { select: { id: true, fullName: true, avatarUrl: true, bio: true } } as const;
 
 @Injectable()
 export class BlogService {
@@ -25,9 +29,7 @@ export class BlogService {
 
     // ====== CATEGORY ======
     async listCategories(query: BlogCategoryQueryDto) {
-        const page = Number(query.page) > 0 ? Number(query.page) : 1;
-        const limit = Number(query.limit) > 0 ? Number(query.limit) : 20;
-        const skip = (page - 1) * limit;
+        const { page, limit, skip } = paginate(query);
 
         const where: any = {};
         if (query.search) {
@@ -120,10 +122,12 @@ export class BlogService {
     }
 
     // ====== POSTS ======
-    async listPosts(query: BlogPostQueryDto) {
-        const page = Number(query.page) > 0 ? Number(query.page) : 1;
-        const limit = Number(query.limit) > 0 ? Number(query.limit) : 20;
-        const skip = (page - 1) * limit;
+    /**
+     * Public list: published posts only, whatever `status` is asked for.
+     * Admins use listPosts(query, { includeDrafts: true }) through GET /blog/admin/posts.
+     */
+    async listPosts(query: BlogPostQueryDto, opts: { includeDrafts?: boolean } = {}) {
+        const { page, limit, skip } = paginate(query);
 
         const where: any = {};
         if (query.search) {
@@ -133,7 +137,11 @@ export class BlogService {
                 { excerpt: { contains: query.search, mode: 'insensitive' } }
             ];
         }
-        if (query.status) where.status = query.status;
+        if (opts.includeDrafts) {
+            if (query.status) where.status = query.status;
+        } else {
+            where.status = 'PUBLISHED';
+        }
         if (query.categoryId) where.categoryId = query.categoryId;
 
         // For MongoDB, use Promise.all instead of transaction for read operations
@@ -145,7 +153,7 @@ export class BlogService {
                 orderBy: { createdAt: 'desc' },
                 include: {
                     category: true,
-                    author: true
+                    author: AUTHOR_SELECT
                 }
             }),
             this.prisma.blogPost.count({ where })
@@ -160,15 +168,16 @@ export class BlogService {
         };
     }
 
-    async getPost(id: string) {
+    /** Public detail: a draft is "not found" unless includeDrafts (admin route). */
+    async getPost(id: string, opts: { includeDrafts?: boolean } = {}) {
         const post = await this.prisma.blogPost.findUnique({
             where: { id },
             include: {
                 category: true,
-                author: true
+                author: AUTHOR_SELECT
             }
         });
-        if (!post) throw new NotFoundException('Post not found');
+        if (!post || (!opts.includeDrafts && post.status !== 'PUBLISHED')) throw new NotFoundException('Post not found');
         return post;
     }
 
@@ -207,7 +216,7 @@ export class BlogService {
     }
 
     async updatePost(id: string, dto: UpdateBlogPostDto, actorId?: string) {
-        const existing = await this.getPost(id);
+        const existing = await this.getPost(id, { includeDrafts: true });
 
         let slug = dto.slug;
         if (!slug && dto.title) slug = this.slugify(dto.title);
@@ -248,7 +257,7 @@ export class BlogService {
     }
 
     async deletePost(id: string, actorId?: string) {
-        await this.getPost(id);
+        await this.getPost(id, { includeDrafts: true });
         await this.audit.log(actorId ?? null, 'DELETE', 'BlogPost', id);
         return this.prisma.blogPost.delete({ where: { id } });
     }

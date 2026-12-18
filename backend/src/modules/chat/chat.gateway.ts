@@ -11,6 +11,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { ChatService } from './chat.service';
+import { PrismaService } from '@/prisma/prisma.service';
+import { isStaff } from '@/common/access/access';
+import { resolveAuthUser } from '../auth/auth-user';
+
+const MAX_CONTENT = 2000;
 
 @WebSocketGateway({
     cors: {
@@ -31,7 +36,8 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     constructor(
         private jwtService: JwtService,
         private configService: ConfigService,
-        private chatService: ChatService
+        private chatService: ChatService,
+        private prisma: PrismaService
     ) {}
 
     async handleConnection(client: Socket) {
@@ -44,16 +50,16 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
             }
 
             const payload = await this.jwtService.verifyAsync(token, { secret: jwtSecret() });
-            if (payload.type) throw new Error('Not an access token');
-            const userId = payload.sub || payload.id;
-            const role = payload.role;
-            const name = payload.name || 'Người dùng';
-
-            if (!userId) {
-                this.logger.warn(`Chat client ${client.id} connected with invalid token`);
+            // Same checks as HTTP requests: role and status come from the DB, not from the token.
+            const user = await resolveAuthUser(this.prisma, payload);
+            if (!user) {
+                this.logger.warn(`Chat client ${client.id} refused (invalid, outdated or disabled account)`);
                 client.disconnect();
                 return;
             }
+            const userId = user.id;
+            const role = user.role;
+            const name = await this.displayName(user);
 
             // Store user details in socket
             client.data = { userId, role, name };
@@ -68,12 +74,12 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
             client.join(`user:${userId}`);
 
             // If Admin or Employee, join support room
-            if (role === 'ADMIN' || role === 'EMPLOYEE') {
+            if (isStaff(user)) {
                 client.join('support_agents');
                 this.supportSockets.add(client.id);
-                this.logger.log(`Support agent connected: ${name} (${userId})`);
+                this.logger.log(`Support agent connected: ${userId}`);
             } else {
-                this.logger.log(`Customer connected: ${name} (${userId})`);
+                this.logger.log(`Customer connected: ${userId}`);
             }
 
             client.emit('connected', { userId, role, name });
@@ -81,6 +87,18 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
             this.logger.error(`Chat Connection error: ${error?.message || 'Unknown error'}`);
             client.disconnect();
         }
+    }
+
+    /** Name shown to the other side: customer / employee profile name, else account name, else email. */
+    private async displayName(user: { id: string; role: string; name: string | null; email: string }) {
+        if (user.role === 'CUSTOMER') {
+            const c = await this.prisma.customer.findFirst({ where: { userId: user.id }, select: { fullName: true } });
+            if (c?.fullName?.trim()) return c.fullName.trim();
+        } else if (user.role === 'EMPLOYEE') {
+            const e = await this.prisma.employee.findUnique({ where: { userId: user.id }, select: { fullName: true } });
+            if (e?.fullName?.trim()) return e.fullName.trim();
+        }
+        return user.name?.trim() || user.email.split('@')[0];
     }
 
     handleDisconnect(client: Socket) {
@@ -98,32 +116,50 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         this.logger.log(`Chat client disconnected: ${client.id}`);
     }
 
+    /**
+     * The chat is customer <-> support desk:
+     * - a customer always writes to the support channel (receiverId is ignored and stored as null);
+     * - staff (admin/employee) must name the customer account they answer, and only customer accounts.
+     * Content must be a non-empty string of at most MAX_CONTENT characters.
+     */
     @SubscribeMessage('send_message')
     async handleMessage(client: Socket, payload: { receiverId?: string; content: string }) {
-        const { userId, name, role } = client.data;
+        const { userId, name, role } = client.data ?? {};
         if (!userId) return;
 
-        // Save to DB
+        const fail = (message: string) => {
+            client.emit('chat_error', { message });
+            return { ok: false, message };
+        };
+
+        const content = typeof payload?.content === 'string' ? payload.content.trim() : '';
+        if (!content) return fail('Nội dung tin nhắn không được để trống');
+        if (content.length > MAX_CONTENT) return fail(`Tin nhắn tối đa ${MAX_CONTENT} ký tự`);
+
+        let receiverId: string | null = null;
+        if (role === 'ADMIN' || role === 'EMPLOYEE') {
+            const target = typeof payload?.receiverId === 'string' ? payload.receiverId : '';
+            if (!/^[a-f\d]{24}$/i.test(target)) return fail('Chọn khách hàng cần trả lời');
+            const receiver = await this.prisma.user.findUnique({ where: { id: target }, select: { role: true } });
+            if (receiver?.role !== 'CUSTOMER') return fail('Chỉ trả lời được tài khoản khách hàng');
+            receiverId = target;
+        }
+
         const message = await this.chatService.saveMessage({
             senderId: userId,
             senderName: name,
             senderRole: role,
-            receiverId: payload.receiverId || null,
-            content: payload.content,
+            receiverId,
+            content,
         });
 
-        // Broadcast/Send message to receiver
-        if (payload.receiverId) {
-            // Send to target user room
-            this.server.to(`user:${payload.receiverId}`).emit('receive_message', message);
-            // Echo back to sender
-            this.server.to(`user:${userId}`).emit('receive_message', message);
+        if (receiverId) {
+            // Staff reply: to the customer, and to every agent so the desk sees the whole conversation.
+            this.server.to(`user:${receiverId}`).to('support_agents').emit('receive_message', message);
         } else {
-            // Sent from Customer to Support
-            // Send to all support agents
-            this.server.to('support_agents').emit('receive_message', message);
-            // Echo back to sender
-            this.server.to(`user:${userId}`).emit('receive_message', message);
+            // Customer -> support desk, echoed to the customer's own sockets.
+            this.server.to('support_agents').to(`user:${userId}`).emit('receive_message', message);
         }
+        return { ok: true, id: message.id };
     }
 }

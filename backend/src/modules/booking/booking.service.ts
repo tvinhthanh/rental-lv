@@ -13,8 +13,17 @@ import { Queue } from 'bull';
 import { RedisService } from '@/shared/redis/redis.service';
 import { NotificationGateway } from '../notification/notification.gateway';
 import { memberDiscountPercent } from '../membership/membership.plans';
+import { PriceQuote, priceRental, RateCard } from './booking-pricing';
+import { QuoteBookingDto } from './dto/quote-booking.dto';
+import { OPEN_MAINTENANCE_STATUSES } from '../vehicle/vehicle-status';
 
 type Tx = Prisma.TransactionClient;
+type Db = Tx | PrismaService;
+type MemberLike = { membershipTier: string; membershipExpiresAt: Date | null } | null | undefined;
+type PromoLike = { id: string; discountPercent: number | null; discountAmount: number | null; usedCount: number };
+
+/** Times one customer may use the same promotion (bookings not cancelled). A per-promotion limit needs a schema field. */
+export const PROMOTION_USES_PER_CUSTOMER = 1;
 
 const CONTRACT_SUMMARY = {
     id: true, contractNo: true, status: true, startDate: true, endDate: true,
@@ -81,6 +90,14 @@ export class BookingService {
         if (!vehicle) throw new NotFoundException('Vehicle not found');
         if (UNRENTABLE_VEHICLE_STATUSES.includes(vehicle.status)) return false;
 
+        // An open maintenance ticket keeps the car in the workshop from its date until it is closed
+        // (no end date), so any rental still running on or after that date collides with it.
+        const workshop = await db.maintenance.findFirst({
+            where: { vehicleId, status: { in: OPEN_MAINTENANCE_STATUSES }, maintenanceDate: { lt: rt } },
+            select: { id: true },
+        });
+        if (workshop) return false;
+
         const overlapping = await db.booking.findFirst({
             where: {
                 vehicleId,
@@ -106,15 +123,24 @@ export class BookingService {
         db: Tx | PrismaService = this.prisma,
     ) {
         if (!OBJECT_ID.test(vehicleId)) throw new BadRequestException('Mã xe không hợp lệ');
-        const vehicle = await db.vehicle.findUnique({ where: { id: vehicleId }, select: { branchId: true } });
+        const vehicle = await db.vehicle.findUnique({
+            where: { id: vehicleId },
+            select: { branchId: true, branch: { select: { isActive: true } } },
+        });
         if (!vehicle) throw new NotFoundException('Vehicle not found');
         if (branchId && branchId !== vehicle.branchId) {
             throw new BadRequestException('Chi nhánh nhận xe phải là chi nhánh đang giữ xe');
         }
+        // A closed branch has no staff to hand the car over or take it back.
+        if (vehicle.branch?.isActive === false) {
+            throw new BadRequestException('Chi nhánh đang giữ xe đã ngừng hoạt động, không nhận đặt xe');
+        }
         if (returnBranchId) {
-            const exists = OBJECT_ID.test(returnBranchId)
-                && await db.branch.findUnique({ where: { id: returnBranchId }, select: { id: true } });
-            if (!exists) throw new BadRequestException('Chi nhánh trả xe không tồn tại');
+            const ret = OBJECT_ID.test(returnBranchId)
+                ? await db.branch.findUnique({ where: { id: returnBranchId }, select: { id: true, isActive: true } })
+                : null;
+            if (!ret) throw new BadRequestException('Chi nhánh trả xe không tồn tại');
+            if (ret.isActive === false) throw new BadRequestException('Chi nhánh trả xe đã ngừng hoạt động');
         }
         return vehicle.branchId;
     }
@@ -126,32 +152,96 @@ export class BookingService {
     }
 
     //  AUTO CALCULATE PRICE
-    /** Whole days × daily rate. The vehicle's own override rate wins over its price list when enabled. */
-    async calcPrice(vehicleId: string, pickup: Date, rt: Date, db: Tx | PrismaService = this.prisma) {
+    /**
+     * Price of a rental, day by day (see booking-pricing.ts): weekend/holiday/hourly rates of the
+     * price list and the pricing rules that apply to the vehicle. The vehicle's own override rate wins
+     * over its price list when enabled (then the price list's special rates do not apply, the rules do).
+     * A deactivated price list no longer prices anything.
+     */
+    async quotePrice(vehicleId: string, pickup: Date, rt: Date, db: Db = this.prisma): Promise<PriceQuote> {
         const vehicle = await db.vehicle.findUnique({ where: { id: vehicleId }, include: { priceList: true } });
         if (!vehicle) throw new NotFoundException('Vehicle not found');
 
-        const dailyRate = vehicle.overridePriceEnabled && vehicle.overrideDailyRate
-            ? vehicle.overrideDailyRate
-            : vehicle.priceList?.dailyRate;
-        if (!dailyRate) throw new BadRequestException('Vehicle has no price list');
+        const override = vehicle.overridePriceEnabled && (vehicle.overrideDailyRate ?? 0) > 0;
+        let card: RateCard;
+        if (override) {
+            card = { dailyRate: vehicle.overrideDailyRate! };
+        } else {
+            const pl = vehicle.priceList;
+            if (!pl) throw new BadRequestException('Vehicle has no price list');
+            if (pl.isActive === false) throw new BadRequestException('Bảng giá của xe đã ngừng áp dụng, chưa thể đặt xe này');
+            if (!(pl.dailyRate > 0)) throw new BadRequestException('Bảng giá của xe không hợp lệ (giá ngày phải lớn hơn 0)');
+            card = pl;
+        }
 
-        const days = Math.max(1, Math.ceil((rt.getTime() - pickup.getTime()) / DAY_MS));
-        return Math.round(days * dailyRate);
+        // Few rules exist; scope and dates are matched in priceRental (Mongo null vs unset makes a where clumsy).
+        const rules = (await db.pricingRule.findMany({ where: { type: { in: ['weekend', 'holiday', 'seasonal'] } } })) ?? [];
+        return priceRental(card, rules, pickup, rt, { id: vehicle.id ?? vehicleId, categoryId: vehicle.categoryId }, !override);
+    }
+
+    async calcPrice(vehicleId: string, pickup: Date, rt: Date, db: Db = this.prisma) {
+        return (await this.quotePrice(vehicleId, pickup, rt, db)).baseAmount;
     }
 
     /** Discount from a promotion, capped at the base amount. */
     private promoDiscount(promo: { discountPercent: number | null; discountAmount: number | null }, base: number) {
         const d = promo.discountPercent ? (base * promo.discountPercent) / 100 : promo.discountAmount || 0;
-        return Math.round(Math.min(d, base));
+        return Math.max(0, Math.round(Math.min(d, base)));
+    }
+
+    private memberDiscount(customer: MemberLike, base: number) {
+        return Math.round((base * memberDiscountPercent(customer)) / 100);
+    }
+
+    /**
+     * The one discount rule for create, update and quote:
+     *  - a staff-entered amount wins (the promotion, if any, is kept on the booking);
+     *  - otherwise the better of the paid-plan discount and the promotion (no stacking),
+     *    and the promotion is only used when it is the better one.
+     * `heldPromotion` is a promotion the booking already holds: it is not validated again
+     * (its use is already counted; it may have expired since it was applied).
+     */
+    private async chooseDiscount(
+        db: Db,
+        args: {
+            baseAmount: number;
+            customer: MemberLike;
+            customerId?: string;
+            promotionId?: string | null;
+            heldPromotion?: boolean;
+            manualDiscount?: number;
+            excludeBookingId?: string;
+        },
+    ) {
+        const { baseAmount } = args;
+        const memberDiscount = this.memberDiscount(args.customer, baseAmount);
+        let promo: PromoLike | null = null;
+        if (args.promotionId) {
+            promo = args.heldPromotion
+                ? await db.promotion.findUnique({ where: { id: args.promotionId } })
+                : await this.validatePromotion(args.promotionId, db, args.customerId, args.excludeBookingId);
+        }
+        const promotionDiscount = promo ? this.promoDiscount(promo, baseAmount) : 0;
+
+        let discount: number;
+        let usePromotion: boolean;
+        if (args.manualDiscount !== undefined) {
+            discount = args.manualDiscount;
+            usePromotion = !!promo;
+        } else {
+            usePromotion = !!promo && promotionDiscount > memberDiscount;
+            discount = usePromotion ? promotionDiscount : memberDiscount;
+        }
+        discount = Math.max(0, Math.min(Math.round(discount), baseAmount));
+        return { discount, usePromotion, memberDiscount, promotionDiscount, promo };
     }
 
     /**
      * Takes one use of a promotion inside the transaction. The update only matches while
      * usedCount is still what we read, so two bookings cannot both take the last use.
      */
-    private async consumePromotion(tx: Tx, promotionId: string) {
-        const promo = await this.validatePromotion(promotionId, tx);
+    private async consumePromotion(tx: Tx, promotionId: string, customerId?: string, excludeBookingId?: string) {
+        const promo = await this.validatePromotion(promotionId, tx, customerId, excludeBookingId);
         const { count } = await tx.promotion.updateMany({
             where: { id: promotionId, usedCount: promo.usedCount },
             data: { usedCount: { increment: 1 } },
@@ -173,7 +263,8 @@ export class BookingService {
         return tx.vehicle.update({ where: { id: vehicleId }, data: { updatedAt: new Date() }, select: { id: true } });
     }
 
-    private async validatePromotion(promotionId: string, db: Tx | PrismaService = this.prisma) {
+    private async validatePromotion(promotionId: string, db: Db = this.prisma, customerId?: string, excludeBookingId?: string) {
+        if (!OBJECT_ID.test(promotionId)) throw new BadRequestException('Promotion not found');
         const promo = await db.promotion.findUnique({ where: { id: promotionId } });
         if (!promo) throw new BadRequestException('Promotion not found');
         if (promo.status !== 'ACTIVE') throw new BadRequestException('Promotion is not active');
@@ -196,12 +287,27 @@ export class BookingService {
         if (promo.usageLimit && promo.usedCount >= promo.usageLimit) {
             throw new BadRequestException('Promotion usage limit reached');
         }
+        // One customer cannot reuse a code: count their bookings (not cancelled) that hold it.
+        if (customerId) {
+            const used = await db.booking.count({
+                where: {
+                    customerId,
+                    promotionId,
+                    status: { not: 'CANCELLED' },
+                    ...(excludeBookingId && { id: { not: excludeBookingId } }),
+                },
+            });
+            if (used >= PROMOTION_USES_PER_CUSTOMER) {
+                throw new BadRequestException('Khách hàng đã dùng mã khuyến mãi này');
+            }
+        }
         return promo;
     }
 
-    //  CHECK VEHICLE DOCUMENTS 
-    private async checkVehicleDocuments(vehicleId: string) {
-        const { isValid, missingDocs } = await checkVehicleDocumentsComplete(this.prisma, vehicleId);
+    //  CHECK VEHICLE DOCUMENTS
+    /** Required documents must stay valid until the car comes back, not just today. */
+    private async checkVehicleDocuments(vehicleId: string, validUntil?: Date) {
+        const { isValid, missingDocs } = await checkVehicleDocumentsComplete(this.prisma, vehicleId, validUntil);
 
         if (!isValid) {
             const docNames: Record<string, string> = {
@@ -210,8 +316,8 @@ export class BookingService {
             };
 
             const missingNames = missingDocs.map(doc => {
-                const baseType = doc.split(' ')[0];
-                return docNames[baseType] || baseType;
+                const [baseType, ...detail] = doc.split(' ');
+                return [docNames[baseType] || baseType, ...detail].join(' ');
             }).join(', ');
 
             throw new BadRequestException(
@@ -341,8 +447,8 @@ export class BookingService {
                 }
             }
 
-            // Giấy tờ xe phải đủ mới cho thuê
-            await this.checkVehicleDocuments(dto.vehicleId);
+            // Giấy tờ xe phải đủ và còn hạn đến ngày trả xe mới cho thuê
+            await this.checkVehicleDocuments(dto.vehicleId, rt);
 
             const booking = await this.prisma.$transaction(async (tx) => {
                 await this.claimVehicle(tx, dto.vehicleId);
@@ -354,19 +460,16 @@ export class BookingService {
                 // dto.discountAmount is only kept for staff (the controller strips it for customers).
                 // Otherwise the better of the paid-plan discount and the promotion applies (no stacking);
                 // the promotion is only consumed when it is the one used.
-                const memberDiscount = Math.round((baseAmount * memberDiscountPercent(customer)) / 100);
-                let discount = dto.discountAmount ?? memberDiscount;
+                const choice = await this.chooseDiscount(tx, {
+                    baseAmount, customer, customerId: customer.id,
+                    promotionId: dto.promotionId || null, manualDiscount: dto.discountAmount,
+                });
+                const discount = choice.discount;
                 let promotionId: string | undefined;
-                if (dto.promotionId) {
-                    const candidate = await this.validatePromotion(dto.promotionId, tx);
-                    const promoValue = this.promoDiscount(candidate, baseAmount);
-                    if (dto.discountAmount !== undefined || promoValue > memberDiscount) {
-                        const promo = await this.consumePromotion(tx, dto.promotionId);
-                        promotionId = dto.promotionId;
-                        if (dto.discountAmount === undefined) discount = this.promoDiscount(promo, baseAmount);
-                    }
+                if (choice.usePromotion && dto.promotionId) {
+                    await this.consumePromotion(tx, dto.promotionId, customer.id);
+                    promotionId = dto.promotionId;
                 }
-                discount = Math.min(Math.round(discount), baseAmount);
 
                 return tx.booking.create({
                     data: {
@@ -407,6 +510,58 @@ export class BookingService {
         } finally {
             await this.redisService.releaseLock(`vehicle:${dto.vehicleId}`, lockToken);
         }
+    }
+
+    //  QUOTE
+    /**
+     * What create() would charge, without booking: same price formula and discount rule, so the
+     * customer sees the server's number. A promotion that cannot be used is reported in
+     * `promotionError` and the quote is given without it. Availability is not checked here.
+     */
+    async quote(dto: QuoteBookingDto, customerId?: string) {
+        const pickup = new Date(dto.pickupDate);
+        const rt = new Date(dto.returnDate);
+        if (!(pickup < rt)) throw new BadRequestException('Invalid pickup/return date');
+        if (!OBJECT_ID.test(dto.vehicleId)) throw new BadRequestException('Mã xe không hợp lệ');
+
+        const price = await this.quotePrice(dto.vehicleId, pickup, rt);
+        const customer = customerId && OBJECT_ID.test(customerId)
+            ? await this.prisma.customer.findUnique({
+                where: { id: customerId },
+                select: { id: true, membershipTier: true, membershipExpiresAt: true },
+            })
+            : null;
+
+        let promotionError: string | undefined;
+        let choice;
+        try {
+            choice = await this.chooseDiscount(this.prisma, {
+                baseAmount: price.baseAmount, customer, customerId: customer?.id, promotionId: dto.promotionId || null,
+            });
+        } catch (err) {
+            if (!(err instanceof BadRequestException)) throw err;
+            promotionError = err.message;
+            choice = await this.chooseDiscount(this.prisma, { baseAmount: price.baseAmount, customer });
+        }
+
+        const appliedDiscount = choice.discount === 0 ? null : choice.usePromotion ? 'PROMOTION' : 'MEMBERSHIP';
+        return {
+            vehicleId: dto.vehicleId,
+            pickupDate: pickup,
+            returnDate: rt,
+            days: price.days,
+            lines: price.lines,
+            baseAmount: price.baseAmount,
+            memberDiscountPercent: memberDiscountPercent(customer),
+            memberDiscount: choice.memberDiscount,
+            promotionId: choice.promo ? dto.promotionId : null,
+            promotionDiscount: choice.promotionDiscount,
+            promotionApplied: choice.usePromotion,
+            promotionError,
+            appliedDiscount,
+            discountAmount: choice.discount,
+            totalAmount: price.baseAmount - choice.discount,
+        };
     }
 
     private async sendBookingNotification(
@@ -485,9 +640,12 @@ export class BookingService {
             }
         }
 
+        const scheduleChanged = !!(dto.pickupDate || dto.returnDate || dto.vehicleId);
+        // Documents must cover the new return date (and belong to the new car).
+        if (scheduleChanged) await this.checkVehicleDocuments(vehicleId, rt);
+
         let staleContract: string | null = null;
         const updated = await this.prisma.$transaction(async (tx) => {
-            const scheduleChanged = !!(dto.pickupDate || dto.returnDate || dto.vehicleId);
             if (scheduleChanged) {
                 await this.claimVehicle(tx, vehicleId);
                 if (!(await this.checkVehicleAvailable(vehicleId, pickup, rt, id, tx))) {
@@ -495,32 +653,35 @@ export class BookingService {
                 }
             }
 
-            const promotionChanged = dto.promotionId !== undefined && dto.promotionId !== before.promotionId;
-            let promo: { discountPercent: number | null; discountAmount: number | null } | null = null;
-            if (promotionChanged) {
-                await this.releasePromotion(tx, before.promotionId);
-                if (dto.promotionId) promo = await this.consumePromotion(tx, dto.promotionId);
-            } else if (before.promotionId && dto.discountAmount === undefined && scheduleChanged) {
-                promo = await tx.promotion.findUnique({ where: { id: before.promotionId } });
-            }
+            const promotionChanged = dto.promotionId !== undefined && (dto.promotionId || null) !== (before.promotionId || null);
+            const repriced = scheduleChanged || promotionChanged || dto.discountAmount !== undefined;
 
-            const baseAmount = scheduleChanged ? await this.calcPrice(vehicleId, pickup, rt, tx) : before.baseAmount;
-            let discount: number;
-            if (dto.discountAmount !== undefined) {
-                discount = dto.discountAmount;
-            } else if (promotionChanged) {
-                // The old promotion's discount goes with it (its use was just given back). What is left is
-                // the paid-plan discount, or the new promotion when it is worth more (no stacking, as in create).
+            let baseAmount = before.baseAmount;
+            let discount = before.discountAmount;
+            let promotionId: string | null | undefined;
+            if (repriced) {
+                baseAmount = scheduleChanged ? await this.calcPrice(vehicleId, pickup, rt, tx) : before.baseAmount;
+                // Same rule as create, on the new base amount: a fixed amount is kept only when staff send
+                // discountAmount now; otherwise the better of the paid-plan % and the promotion is recomputed.
                 const customer = await tx.customer.findUnique({
                     where: { id: before.customerId },
                     select: { membershipTier: true, membershipExpiresAt: true }
                 });
-                const memberDiscount = Math.round((baseAmount * memberDiscountPercent(customer)) / 100);
-                discount = Math.max(memberDiscount, promo ? this.promoDiscount(promo, baseAmount) : 0);
-            } else {
-                discount = promo ? this.promoDiscount(promo, baseAmount) : before.discountAmount;
+                const candidate = promotionChanged ? dto.promotionId || null : before.promotionId;
+                const choice = await this.chooseDiscount(tx, {
+                    baseAmount, customer, customerId: before.customerId,
+                    promotionId: candidate, heldPromotion: !promotionChanged && !!before.promotionId,
+                    manualDiscount: dto.discountAmount, excludeBookingId: id,
+                });
+                discount = choice.discount;
+                const finalPromotionId = choice.usePromotion ? candidate : null;
+                if ((finalPromotionId || null) !== (before.promotionId || null)) {
+                    // The old promotion's use is given back; a new one is only taken when it is the one used.
+                    await this.releasePromotion(tx, before.promotionId);
+                    if (finalPromotionId) await this.consumePromotion(tx, finalPromotionId, before.customerId, id);
+                    promotionId = finalPromotionId;
+                }
             }
-            discount = Math.min(Math.round(discount), baseAmount);
 
             const row = await tx.booking.update({
                 where: { id },
@@ -531,7 +692,7 @@ export class BookingService {
                     pickupDate: pickup,
                     returnDate: rt,
                     note: dto.note,
-                    promotionId: promotionChanged ? dto.promotionId || null : undefined,
+                    promotionId,
                     baseAmount,
                     discountAmount: discount,
                     totalAmount: baseAmount - discount,

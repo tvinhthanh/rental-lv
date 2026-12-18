@@ -8,7 +8,9 @@ import { PrismaService } from '@/prisma/prisma.service';
  */
 export async function checkVehicleDocumentsComplete(
     prisma: PrismaService,
-    vehicleId: string
+    vehicleId: string,
+    /** Documents must not expire before this instant (the rental's return time); default now. */
+    validUntil: Date = new Date()
 ): Promise<{ isValid: boolean; missingDocs: string[] }> {
     // Danh sách giấy tờ bắt buộc
     const requiredDocTypes = ['REGISTRATION', 'INSURANCE']; // Đăng kiểm, Bảo hiểm
@@ -23,19 +25,19 @@ export async function checkVehicleDocumentsComplete(
     const missingDocs: string[] = [];
 
     for (const requiredType of requiredDocTypes) {
-        const doc = documents.find((d: any) => d.docType === requiredType);
+        // Any copy of the type that is still valid counts (an old expired copy next to a renewed one
+        // used to fail the check depending on which came first), as in documentReadyVehicleIds.
+        const docs = documents.filter((d: any) => d.docType === requiredType);
 
-        if (!doc) {
+        if (!docs.length) {
             missingDocs.push(requiredType);
             continue;
         }
 
-        // Kiểm tra giấy tờ còn hạn (nếu có expiresAt)
-        if (doc.expiresAt) {
-            const now = new Date();
-            if (doc.expiresAt < now) {
-                missingDocs.push(`${requiredType} (đã hết hạn)`);
-            }
+        const valid = docs.some((d: any) => !d.expiresAt || new Date(d.expiresAt) >= validUntil);
+        if (!valid) {
+            const expiredNow = docs.every((d: any) => new Date(d.expiresAt) < new Date());
+            missingDocs.push(`${requiredType} (${expiredNow ? 'đã hết hạn' : 'hết hạn trước ngày trả xe'})`);
         }
     }
 

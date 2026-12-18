@@ -1,17 +1,20 @@
 import { IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, IsArray } from 'class-validator';
 
 export class CreateReviewDto {
+    /** Required: the COMPLETED booking being reviewed. */
+    @IsNotEmpty()
+    @IsString()
+    bookingId!: string;
+
+    /** Ignored: taken from the booking. Kept optional for older clients. */
     @IsOptional()
     @IsString()
-    bookingId?: string;
+    customerId?: string;
 
-    @IsNotEmpty()
+    /** Ignored: taken from the booking. */
+    @IsOptional()
     @IsString()
-    customerId!: string;
-
-    @IsNotEmpty()
-    @IsString()
-    vehicleId!: string;
+    vehicleId?: string;
 
     @IsNotEmpty()
     @IsInt()

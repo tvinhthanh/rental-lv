@@ -4,6 +4,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebounce } from "@/hooks/ui/use-debounce";
 import { useState, useCallback, useEffect } from "react";
 import { vehicleService } from "@/services/vehicle.service";
+import { toast } from "sonner";
 import VehicleModal from "./_components/vehicle-modal";
 import VehicleCard from "./_components/VehicleCard";
 
@@ -57,8 +58,15 @@ export default function VehiclePage() {
     }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
     async function handleDelete(id: string) {
-        if (!confirm("Bạn có chắc muốn xóa xe này?")) return;
-        await vehicleService.delete(id);
+        if (!confirm("Bạn có chắc muốn xóa xe này? Xe đã có lịch sử thuê/bảo dưỡng sẽ được chuyển sang Ngừng sử dụng thay vì xóa hẳn.")) return;
+        try {
+            const res: any = await vehicleService.delete(id);
+            if (res?.retired) toast.info(res.message || "Xe đã được chuyển sang Ngừng sử dụng");
+            else toast.success("Đã xóa xe");
+        } catch (err: any) {
+            const msg = err?.message;
+            toast.error(Array.isArray(msg) ? msg.join(", ") : msg || "Xóa xe thất bại");
+        }
         queryClient.invalidateQueries({ queryKey: ["vehicles"] });
     }
 

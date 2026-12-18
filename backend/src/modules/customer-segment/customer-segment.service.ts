@@ -4,6 +4,7 @@ import { AuditLogService } from '../audit-log/audit-log.service';
 import { CreateCustomerSegmentDto } from './dto/create-customer-segment.dto';
 import { UpdateCustomerSegmentDto } from './dto/update-customer-segment.dto';
 import { CustomerSegmentQueryDto } from './dto/customer-segment-query.dto';
+import { buildSegmentWhere, parseSegmentConditions } from './segment-conditions';
 
 @Injectable()
 export class CustomerSegmentService {
@@ -72,7 +73,7 @@ export class CustomerSegmentService {
         const item = await this.prisma.customerSegment.create({
             data: {
                 name: dto.name,
-                conditions: dto.conditions,
+                conditions: parseSegmentConditions(dto.conditions) as any,
                 description: dto.description
             }
         });
@@ -91,7 +92,7 @@ export class CustomerSegmentService {
             where: { id },
             data: {
                 ...(dto.name && { name: dto.name }),
-                ...(dto.conditions && { conditions: dto.conditions }),
+                ...(dto.conditions !== undefined && { conditions: parseSegmentConditions(dto.conditions) as any }),
                 ...(dto.description !== undefined && { description: dto.description })
             }
         });
@@ -101,6 +102,14 @@ export class CustomerSegmentService {
         }
 
         return item;
+    }
+
+    /** How many customers the segment matches now, and how many of them have an email. */
+    async preview(id: string) {
+        const segment = await this.findOne(id);
+        const where = buildSegmentWhere(segment.conditions);
+        const customers = await this.prisma.customer.findMany({ where, select: { email: true } });
+        return { matched: customers.length, withEmail: customers.filter((c) => !!c.email?.trim()).length };
     }
 
     async delete(id: string, userId?: string) {

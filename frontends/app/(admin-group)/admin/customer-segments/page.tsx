@@ -135,7 +135,7 @@ function SegmentModal({ segment, onClose, onSuccess }: any) {
     const [formData, setFormData] = useState({
         name: segment?.name || "",
         description: segment?.description || "",
-        conditions: segment?.conditions ? JSON.stringify(segment.conditions, null, 2) : "{}",
+        conditions: segment?.conditions ? JSON.stringify(segment.conditions, null, 2) : JSON.stringify({ loyaltyTiers: ["GOLD", "VIP"] }, null, 2),
     });
     const [loading, setLoading] = useState(false);
 
@@ -243,6 +243,12 @@ function SegmentModal({ segment, onClose, onSuccess }: any) {
                             onChange={(e) => setFormData({ ...formData, conditions: e.target.value })}
                             required
                         />
+                        <p className="mt-1 text-xs text-slate-500 leading-relaxed">
+                            Cần ít nhất một điều kiện; chỉ các trường: <code>loyaltyTiers</code> (BASIC, SILVER, GOLD, VIP),{" "}
+                            <code>membershipTiers</code> (BASIC, PREMIUM, VIP), <code>minTotalSpent</code>/<code>maxTotalSpent</code> (VNĐ),{" "}
+                            <code>minLoyaltyPoints</code>/<code>maxLoyaltyPoints</code>, <code>isCorporate</code>, <code>isVerified</code>,{" "}
+                            <code>createdAfter</code>/<code>createdBefore</code> (ngày ISO).
+                        </p>
                     </div>
                     <div className="flex gap-3">
                         <Button

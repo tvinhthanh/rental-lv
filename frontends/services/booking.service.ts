@@ -1,6 +1,31 @@
 import { APIRequest } from "@/lib/api";
 const api = new APIRequest();
 
+export interface BookingQuoteLine {
+    date: string;
+    kind: "weekday" | "weekend" | "holiday";
+    hours?: number;
+    rate: number;
+    surcharge: number;
+    ruleName?: string;
+    amount: number;
+}
+
+export interface BookingQuote {
+    days: number;
+    lines: BookingQuoteLine[];
+    baseAmount: number;
+    memberDiscountPercent: number;
+    memberDiscount: number;
+    promotionId: string | null;
+    promotionDiscount: number;
+    promotionApplied: boolean;
+    promotionError?: string;
+    appliedDiscount: "PROMOTION" | "MEMBERSHIP" | null;
+    discountAmount: number;
+    totalAmount: number;
+}
+
 
 
 export const bookingService = {
@@ -26,6 +51,9 @@ export const bookingService = {
     },
     updateStatus: (id: string, status: string) =>
         api.put(`/bookings/${id}/status/${status}`).then(r => r.data),
+    /** Server price for a booking form: same formula and discount rule as creating the booking. */
+    quote: (data: { vehicleId: string; pickupDate: string; returnDate: string; promotionId?: string; customerId?: string }) =>
+        api.post("/bookings/quote", data).then((r: any) => (r?.baseAmount === undefined && r?.data ? r.data : r) as BookingQuote),
     getDateAvailable: (vehicleId: string) => api.get(`/bookings/cars/${vehicleId}`).then(r => r.data),
     /** Newest first, paged on the server (default 200, max 500). `status`: comma list. */
     async getByBranch(branchId: string, params?: { status?: string; page?: number; limit?: number }) {

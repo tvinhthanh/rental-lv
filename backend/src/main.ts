@@ -8,10 +8,23 @@ import { AuditLogService } from './modules/audit-log/audit-log.service';
 import { RedisIoAdapter } from './common/adapters/redis-io.adapter';
 import { StripSecretsInterceptor } from './interceptors/strip-secrets.interceptor';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
+import { sanitizePaginationQuery } from './common/utils/pagination';
+import { trustProxySetting } from './common/guards/rate-limit.guard';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
     rawBody: true, // Enable raw body for Stripe webhook
+  });
+
+  // Client IP (req.ip, used by the rate limiter): X-Forwarded-For is honoured only from trusted proxies.
+  // TRUST_PROXY unset/false → the socket address only (default; nothing in front of the API).
+  // Behind a reverse proxy set it to the hop count ("1") or the proxy addresses ("loopback, 10.0.0.0/8").
+  app.set('trust proxy', trustProxySetting(process.env.TRUST_PROXY));
+
+  // ?page=<1 → 1, ?limit=<1 → endpoint default, ?limit above the global cap → cap (see common/utils/pagination.ts).
+  app.use((req: any, _res: any, next: () => void) => {
+    sanitizePaginationQuery(req.query);
+    next();
   });
 
   // Contract signing posts two signature images (data URLs); the 100 KB default is too tight.

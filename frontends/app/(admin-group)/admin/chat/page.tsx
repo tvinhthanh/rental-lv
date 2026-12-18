@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/auth/use-auth';
 import { getSocket } from '@/lib/socket';
 import { chatService } from '@/services/chat.service';
 import { Send, User, MessageSquare, Search, ArrowLeft } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function AdminChatPage() {
     const { user, isAuthenticated } = useAuth();
@@ -110,10 +111,13 @@ export default function AdminChatPage() {
             // Trường hợp 2: Luôn cập nhật hoặc nạp lại danh sách cuộc trò chuyện để hiển thị tin nhắn mới nhất
             loadConversations();
         });
+        const handleError = (err: any) => toast.error(err?.message || 'Không gửi được tin nhắn');
+        socket.on('chat_error', handleError);
 
         return () => {
             if (socket) {
                 socket.off('receive_message');
+                socket.off('chat_error', handleError);
             }
         };
     }, [isAuthenticated, selectedCustomer]);
@@ -284,6 +288,7 @@ export default function AdminChatPage() {
                                 value={inputText}
                                 onChange={(e) => setInputText(e.target.value)}
                                 placeholder="Nhập tin nhắn phản hồi..."
+                                maxLength={2000}
                                 className="flex-1 px-4 py-3 bg-slate-950/80 border border-slate-800 rounded-xl text-slate-100 text-sm focus:border-cyan-500 focus:outline-none transition-colors"
                             />
                             <button

@@ -1,4 +1,5 @@
-import { IsDateString, IsInt, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsDateString, IsIn, IsInt, IsNumber, IsOptional, IsString } from 'class-validator';
+import { MAINTENANCE_STATUSES } from '../../vehicle/vehicle-status';
 
 export class UpdateMaintenanceDto {
     @IsOptional()
@@ -26,7 +27,7 @@ export class UpdateMaintenanceDto {
     cost?: number;
 
     @IsOptional()
-    @IsString()
+    @IsIn(MAINTENANCE_STATUSES)
     status?: string;
 
     @IsOptional()

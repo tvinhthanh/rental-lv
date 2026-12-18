@@ -81,6 +81,8 @@ export default function AdminDashboardPage() {
         completedBookings: 0,
         pendingBookings: 0,
         ongoingBookings: 0,
+        upcomingBookings: 0,
+        cancelledBookings: 0,
         revenue: 0,
         totalVehicles: 0,
         availableVehicles: 0,
@@ -192,10 +194,11 @@ export default function AdminDashboardPage() {
         const data = [
             { name: "Hoàn Thành", value: stats.completedBookings || 0 },
             { name: "Chờ Xử Lý", value: stats.pendingBookings || 0 },
+            { name: "Sắp Giao Xe", value: stats.upcomingBookings || 0 },
             { name: "Đang Thuê", value: stats.ongoingBookings || 0 },
         ];
         return data.filter(d => d.value > 0).length > 0 ? data : [{ name: "Chưa có dữ liệu", value: 1 }];
-    }, [stats.completedBookings, stats.pendingBookings, stats.ongoingBookings]);
+    }, [stats.completedBookings, stats.pendingBookings, stats.upcomingBookings, stats.ongoingBookings]);
 
     const COLORS = useMemo(() => ({
         available: "#10b981",
@@ -204,6 +207,7 @@ export default function AdminDashboardPage() {
         completed: "#3b82f6",
         pending: "#f59e0b",
         ongoing: "#6366f1",
+        upcoming: "#06b6d4",
     }), []);
 
     const chartTabs = useMemo(() => [
@@ -278,6 +282,7 @@ export default function AdminDashboardPage() {
                                         fill={
                                             entry.name === "Hoàn Thành" ? COLORS.completed :
                                             entry.name === "Chờ Xử Lý" ? COLORS.pending :
+                                            entry.name === "Sắp Giao Xe" ? COLORS.upcoming :
                                             COLORS.ongoing
                                         } 
                                     />
@@ -509,6 +514,9 @@ export default function AdminDashboardPage() {
                         </p>
                         <p className="text-xs sm:text-sm text-slate-400">
                             Hoàn thành: {stats.completedBookings} ({completionRate}%)
+                        </p>
+                        <p className="text-xs text-slate-500">
+                            Không tính {stats.cancelledBookings ?? 0} đơn đã hủy
                         </p>
                     </div>
 

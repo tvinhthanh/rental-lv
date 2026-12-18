@@ -32,7 +32,7 @@ export default function ForgotForm({ onChangeView }: ForgotFormProps) {
             { email },
             {
                 onSuccess: () => {
-                    toast.success("Password reset link sent to your email!");
+                    toast.success("Nếu email có tài khoản, liên kết đặt lại mật khẩu (hiệu lực 1 giờ) đã được gửi.");
                     setEmail(""); // Clear form
                     onChangeView("login");
                 },

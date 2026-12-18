@@ -1,4 +1,5 @@
-import { IsEnum, IsNumberString, IsOptional, IsString } from 'class-validator';
+import { IsIn, IsNumberString, IsOptional, IsString } from 'class-validator';
+import { ROLES } from '@/common/access/access';
 
 export class UserQueryDto {
     @IsOptional()
@@ -6,7 +7,7 @@ export class UserQueryDto {
     search?: string;
 
     @IsOptional()
-    @IsEnum(['ADMIN', 'STAFF', 'CUSTOMER'])
+    @IsIn(ROLES)
     role?: string;
 
     @IsOptional()

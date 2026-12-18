@@ -21,6 +21,7 @@ const TRANSLATIONS: Record<string, Record<string, string>> = {
     UNAVAILABLE: "Hết xe",
     ONGOING: "Đang thuê",
     INACTIVE: "Ngừng hoạt động",
+    RETIRED: "Ngừng sử dụng",
     OUT_OF_SERVICE: "Ngừng hoạt động",
   },
   invoice: {

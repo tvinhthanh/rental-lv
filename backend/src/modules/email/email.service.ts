@@ -154,6 +154,26 @@ export class EmailService {
     }
 
     /**
+     * Password reset link (from AuthService.forgotPassword). Without SMTP/SendGrid configured the
+     * message is only logged (see sendEmail), so the flow works locally without sending mail.
+     */
+    async sendPasswordResetEmail(email: string, link: string): Promise<boolean> {
+        return this.sendEmail({
+            to: email,
+            subject: 'Đặt lại mật khẩu',
+            text: `Mở liên kết sau để đặt mật khẩu mới (hiệu lực 1 giờ, dùng một lần): ${link}\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.`,
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                    <h2 style="color: #1e40af;">Đặt lại mật khẩu</h2>
+                    <p>Bấm vào nút dưới đây để đặt mật khẩu mới. Liên kết có hiệu lực trong 1 giờ và chỉ dùng được một lần.</p>
+                    <p style="margin: 24px 0;"><a href="${link}" style="background: #1e40af; color: #fff; padding: 12px 20px; border-radius: 6px; text-decoration: none;">Đặt lại mật khẩu</a></p>
+                    <p style="color: #6b7280; font-size: 12px;">Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.</p>
+                </div>
+            `
+        });
+    }
+
+    /**
      * Send notification email
      */
     async sendNotificationEmail(email: string, title: string, message: string): Promise<boolean> {

@@ -22,16 +22,18 @@ export class MarketingCampaignProcessor {
         this.logger.log(`Processing campaign email for customer: ${email}`);
 
         // Personalize the template variables if present
+        // Customer-entered values are escaped before going into the HTML body.
+        const esc = (v: string) => String(v ?? '').replace(/[&<>"']/g, (ch) => `&#${ch.charCodeAt(0)};`);
         let personalizedHtml = content || '';
         personalizedHtml = personalizedHtml
-            .replace(/{{fullName}}/g, fullName)
-            .replace(/{{name}}/g, fullName)
-            .replace(/{{email}}/g, email);
+            .replace(/{{fullName}}/g, () => esc(fullName))
+            .replace(/{{name}}/g, () => esc(fullName))
+            .replace(/{{email}}/g, () => esc(email));
 
         let personalizedSubject = subject || 'Thông báo từ Hệ thống thuê xe';
         personalizedSubject = personalizedSubject
-            .replace(/{{fullName}}/g, fullName)
-            .replace(/{{name}}/g, fullName);
+            .replace(/{{fullName}}/g, () => fullName ?? '')
+            .replace(/{{name}}/g, () => fullName ?? '');
 
         try {
             await this.emailService.sendEmail({

@@ -22,7 +22,9 @@ interface VehicleModalProps {
   onClose: () => void;
 }
 
-const STATUS_OPTIONS = ["AVAILABLE", "RENTED", "MAINTENANCE", "INACTIVE"];
+/** Statuses an admin can set. RENTED (handover) and MAINTENANCE (maintenance tickets) are set by the system. */
+const STATUS_OPTIONS = ["AVAILABLE", "UNAVAILABLE", "INACTIVE", "RETIRED"];
+const DERIVED_STATUSES = ["RENTED", "MAINTENANCE"];
 
 export default function VehicleModal({ open, selected, onClose }: VehicleModalProps) {
   const [activeTab, setActiveTab] = useState<"info" | "documents">("info");
@@ -421,6 +423,11 @@ export default function VehicleModal({ open, selected, onClose }: VehicleModalPr
                       {...register("status")}
                       className="w-full px-4 py-2.5 bg-slate-800/50 border border-slate-700 text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     >
+                      {selected?.status && DERIVED_STATUSES.includes(selected.status) && (
+                        <option value={selected.status} className="bg-slate-800">
+                          {translateStatus(selected.status, "vehicle")} (tự động)
+                        </option>
+                      )}
                       {STATUS_OPTIONS.map((s) => (
                         <option key={s} value={s} className="bg-slate-800">
                           {translateStatus(s, "vehicle")}

@@ -19,6 +19,12 @@ export class CustomerSegmentController {
         return this.service.findAll(query);
     }
 
+    @Get(':id/preview')
+    @Roles('ADMIN')
+    preview(@Param('id') id: string) {
+        return this.service.preview(id);
+    }
+
     @Get(':id')
     @Roles('ADMIN', 'EMPLOYEE')
     detail(@Param('id') id: string) {

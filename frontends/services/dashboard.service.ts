@@ -6,7 +6,15 @@ export interface DashboardStats {
     totalBookings: number;
     completedBookings: number;
     pendingBookings: number;
+    /** ONGOING only: car handed over. */
     ongoingBookings: number;
+    /** CONFIRMED + CONTRACTED: car not handed over yet. */
+    upcomingBookings?: number;
+    confirmedBookings?: number;
+    contractedBookings?: number;
+    cancelledBookings?: number;
+    cancellationRate?: number;
+    bookingsByStatus?: Record<string, number>;
     revenue: number;
     totalVehicles: number;
     availableVehicles: number;

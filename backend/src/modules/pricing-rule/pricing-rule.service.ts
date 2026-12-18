@@ -73,15 +73,35 @@ export class PricingRuleService {
         return item;
     }
 
-    async create(dto: CreatePricingRuleDto, userId?: string) {
-        if (!dto.percent && !dto.amount) {
+    /**
+     * The rule as it will be stored must make sense: a surcharge (> 0), a category that exists,
+     * and dates that the type needs (holiday: both, seasonal: at least one).
+     */
+    private async validateRule(rule: {
+        categoryId?: string | null; type: string; percent?: number | null; amount?: number | null;
+        startDate?: Date | null; endDate?: Date | null;
+    }) {
+        if (!((rule.percent ?? 0) > 0) && !((rule.amount ?? 0) > 0)) {
             throw new BadRequestException('Need percent or amount');
         }
+        this.validateDateRange(rule.startDate, rule.endDate);
+        if (rule.type === 'holiday' && !(rule.startDate && rule.endDate)) {
+            throw new BadRequestException('Quy tắc ngày lễ cần ngày bắt đầu và ngày kết thúc');
+        }
+        if (rule.type === 'seasonal' && !rule.startDate && !rule.endDate) {
+            throw new BadRequestException('Quy tắc theo mùa cần ít nhất một mốc ngày');
+        }
+        if (rule.categoryId) {
+            const exists = /^[0-9a-f]{24}$/i.test(rule.categoryId)
+                && await this.prisma.vehicleCategory.findUnique({ where: { id: rule.categoryId }, select: { id: true } });
+            if (!exists) throw new BadRequestException('Danh mục xe không tồn tại');
+        }
+    }
 
-        this.validateDateRange(
-            dto.startDate ? new Date(dto.startDate) : null,
-            dto.endDate ? new Date(dto.endDate) : null
-        );
+    async create(dto: CreatePricingRuleDto, userId?: string) {
+        const startDate = dto.startDate ? new Date(dto.startDate) : null;
+        const endDate = dto.endDate ? new Date(dto.endDate) : null;
+        await this.validateRule({ ...dto, startDate, endDate });
 
         const item = await this.prisma.pricingRule.create({
             data: {
@@ -90,8 +110,8 @@ export class PricingRuleService {
                 type: dto.type,
                 percent: dto.percent,
                 amount: dto.amount,
-                startDate: dto.startDate ? new Date(dto.startDate) : null,
-                endDate: dto.endDate ? new Date(dto.endDate) : null
+                startDate,
+                endDate
             },
             include: {
                 category: true
@@ -106,26 +126,26 @@ export class PricingRuleService {
     }
 
     async update(id: string, dto: UpdatePricingRuleDto, userId?: string) {
-        await this.findOne(id);
+        const existing = await this.findOne(id);
 
-        if (dto.startDate || dto.endDate) {
-            const existing = await this.prisma.pricingRule.findUnique({ where: { id } });
-            this.validateDateRange(
-                dto.startDate ? new Date(dto.startDate) : existing?.startDate,
-                dto.endDate ? new Date(dto.endDate) : existing?.endDate
-            );
-        }
+        // undefined = unchanged, null = cleared.
+        const pick = <T>(v: T | null | undefined, old: T | null) => (v === undefined ? old : v);
+        const toDate = (v: string | null | undefined, old: Date | null) => (v === undefined ? old : v ? new Date(v) : null);
+        const next = {
+            categoryId: dto.categoryId || existing.categoryId,
+            type: dto.type || existing.type,
+            percent: pick(dto.percent, existing.percent),
+            amount: pick(dto.amount, existing.amount),
+            startDate: toDate(dto.startDate, existing.startDate),
+            endDate: toDate(dto.endDate, existing.endDate),
+        };
+        await this.validateRule(next);
 
         const item = await this.prisma.pricingRule.update({
             where: { id },
             data: {
-                ...(dto.categoryId && { categoryId: dto.categoryId }),
+                ...next,
                 ...(dto.name && { name: dto.name }),
-                ...(dto.type && { type: dto.type }),
-                ...(dto.percent !== undefined && { percent: dto.percent }),
-                ...(dto.amount !== undefined && { amount: dto.amount }),
-                ...(dto.startDate !== undefined && { startDate: dto.startDate ? new Date(dto.startDate) : null }),
-                ...(dto.endDate !== undefined && { endDate: dto.endDate ? new Date(dto.endDate) : null })
             },
             include: {
                 category: true

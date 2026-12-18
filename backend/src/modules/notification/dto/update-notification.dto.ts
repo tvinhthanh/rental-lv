@@ -1,8 +1,7 @@
-import { IsOptional, IsString } from 'class-validator';
+import { IsIn, IsOptional } from 'class-validator';
 
 export class UpdateNotificationDto {
     @IsOptional()
-    @IsString()
-    status?: string; // UNREAD, READ
+    @IsIn(['UNREAD', 'READ'])
+    status?: string;
 }
-

@@ -146,6 +146,36 @@ describe('BookingService', () => {
         });
     });
 
+    describe('checkVehicleAvailable: open maintenance tickets', () => {
+        type Ticket = { vehicleId: string; status: string; maintenanceDate: Date };
+        const finder = (tickets: Ticket[]) => async ({ where }: any) =>
+            tickets.find((t) => t.vehicleId === where.vehicleId && where.status.in.includes(t.status) && t.maintenanceDate < where.maintenanceDate.lt) ?? null;
+
+        it('refuses a rental running on or after an open ticket\'s date; one ending before it is fine', async () => {
+            prisma.maintenance.findFirst.mockImplementation(finder([{ vehicleId: VEHICLE, status: 'PENDING', maintenanceDate: at(5 * DAY) }]));
+            await expect(service.checkVehicleAvailable(VEHICLE, at(4 * DAY), at(6 * DAY))).resolves.toBe(false);
+            await expect(service.checkVehicleAvailable(VEHICLE, at(10 * DAY), at(11 * DAY))).resolves.toBe(false);
+            await expect(service.checkVehicleAvailable(VEHICLE, at(DAY), at(5 * DAY))).resolves.toBe(true);
+        });
+
+        it('IN_PROGRESS blocks; DONE / CANCELLED tickets do not', async () => {
+            prisma.maintenance.findFirst.mockImplementation(finder([{ vehicleId: VEHICLE, status: 'DONE', maintenanceDate: at(DAY) }, { vehicleId: VEHICLE, status: 'CANCELLED', maintenanceDate: at(DAY) }]));
+            await expect(service.checkVehicleAvailable(VEHICLE, at(2 * DAY), at(3 * DAY))).resolves.toBe(true);
+            prisma.maintenance.findFirst.mockImplementation(finder([{ vehicleId: VEHICLE, status: 'IN_PROGRESS', maintenanceDate: at(-DAY) }]));
+            await expect(service.checkVehicleAvailable(VEHICLE, at(2 * DAY), at(3 * DAY))).resolves.toBe(false);
+        });
+
+        it('create and date edits are refused when a ticket falls in the rental', async () => {
+            prisma.maintenance.findFirst.mockImplementation(finder([{ vehicleId: VEHICLE, status: 'PENDING', maintenanceDate: at(2 * DAY) }]));
+            await expect(service.create(dto() as any)).rejects.toThrow('Vehicle not available');
+            prisma.booking.findUnique.mockResolvedValue({
+                id: 'b1', status: 'CONFIRMED', customerId: 'c1', vehicleId: VEHICLE, branchId: BRANCH_A, promotionId: null,
+                pickupDate: at(DAY), returnDate: at(DAY + 12 * HOUR), baseAmount: 500_000, discountAmount: 0,
+            });
+            await expect(service.update('b1', { returnDate: at(3 * DAY).toISOString() } as any)).rejects.toThrow('not available for updated dates');
+        });
+    });
+
     describe('calcPrice', () => {
         it.each([
             [2 * HOUR, 1],
@@ -353,17 +383,227 @@ describe('BookingService', () => {
                 expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({ discountAmount: 200_000, totalAmount: 800_000 });
             });
 
-            it('a new promotion worth less than the plan discount gives the plan discount', async () => {
+            it('a new promotion worth less than the plan discount gives the plan discount and is not used', async () => {
+                const P2 = oid(0x72);
                 prisma.customer.findUnique.mockResolvedValue({ membershipTier: 'VIP', membershipExpiresAt: at(30 * DAY) });
-                prisma.promotion.findUnique.mockResolvedValue({ id: 'p2', status: 'ACTIVE', discountPercent: 5, discountAmount: null, usageLimit: null, usedCount: 0 });
-                await service.update('b1', { promotionId: 'p2' } as any);
-                expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({ promotionId: 'p2', discountAmount: 200_000 });
+                prisma.promotion.findUnique.mockResolvedValue({ id: P2, status: 'ACTIVE', discountPercent: 5, discountAmount: null, usageLimit: null, usedCount: 0 });
+                await service.update('b1', { promotionId: P2 } as any);
+                expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({ promotionId: null, discountAmount: 200_000 });
+                // Old one given back, new one never taken.
+                expect(prisma.promotion.updateMany).toHaveBeenCalledTimes(1);
+                expect(prisma.promotion.updateMany.mock.calls[0][0].data).toEqual({ usedCount: { decrement: 1 } });
+            });
+
+            it('a new promotion worth more than the plan is used (old released, new consumed)', async () => {
+                const P3 = oid(0x73);
+                prisma.customer.findUnique.mockResolvedValue({ membershipTier: 'PREMIUM', membershipExpiresAt: at(30 * DAY) });
+                prisma.promotion.findUnique.mockResolvedValue({ id: P3, status: 'ACTIVE', discountPercent: 30, discountAmount: null, usageLimit: null, usedCount: 4 });
+                await service.update('b1', { promotionId: P3 } as any);
+                expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({ promotionId: P3, discountAmount: 300_000, totalAmount: 700_000 });
+                expect(prisma.promotion.updateMany).toHaveBeenCalledWith({ where: { id: P3, usedCount: 4 }, data: { usedCount: { increment: 1 } } });
             });
 
             it('a staff discount sent with the change still wins', async () => {
                 await service.update('b1', { promotionId: '', discountAmount: 50_000 } as any);
                 expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({ discountAmount: 50_000 });
             });
+        });
+    });
+
+    // ------------------------------------------------------------------ pricing (rates + rules)
+    // NOW is Wednesday 16/12/2026 10:00 in Vietnam: at(2 * DAY) is Friday, at(3 * DAY) Saturday.
+    describe('calcPrice: weekend/holiday/hourly rates and pricing rules', () => {
+        const rule = (over: Record<string, any>) => ({
+            id: over.id ?? 'r', name: 'R', type: 'weekend', percent: null, amount: null,
+            startDate: null, endDate: null, vehicleId: null, categoryId: null, ...over,
+        });
+        beforeEach(() => {
+            vehicle.categoryId = 'cat1';
+            vehicle.priceList = { dailyRate: 500_000, weekendRate: 600_000, holidayRate: 900_000, hourlyRate: null, isActive: true };
+        });
+
+        it('Friday → Monday: Friday at the daily rate, Saturday and Sunday at the weekend rate', async () => {
+            await expect(service.calcPrice(VEHICLE, at(2 * DAY), at(5 * DAY))).resolves.toBe(500_000 + 2 * 600_000);
+        });
+
+        it('a day covered by any holiday rule uses the holiday rate (rule of another category: no surcharge)', async () => {
+            prisma.pricingRule.findMany.mockResolvedValue([
+                rule({ type: 'holiday', categoryId: 'other', percent: 50, startDate: new Date('2026-12-18'), endDate: new Date('2026-12-18') }),
+            ]);
+            await expect(service.calcPrice(VEHICLE, at(DAY), at(3 * DAY))).resolves.toBe(500_000 + 900_000);
+        });
+
+        it('applies one rule per day: holiday before weekend; vehicle rule before category rule', async () => {
+            prisma.pricingRule.findMany.mockResolvedValue([
+                rule({ id: 'wk-cat', type: 'weekend', categoryId: 'cat1', percent: 10 }),
+                rule({ id: 'wk-veh', type: 'weekend', vehicleId: VEHICLE, amount: 50_000 }),
+                rule({ id: 'hol', type: 'holiday', categoryId: 'cat1', percent: 20, startDate: new Date('2026-12-19'), endDate: new Date('2026-12-19') }),
+            ]);
+            const q = await service.quotePrice(VEHICLE, at(2 * DAY), at(5 * DAY));
+            expect(q.lines.map((l) => [l.date, l.kind, l.ruleId, l.amount])).toEqual([
+                ['2026-12-18', 'weekday', undefined, 500_000],
+                ['2026-12-19', 'holiday', 'hol', 900_000 + 180_000],
+                ['2026-12-20', 'weekend', 'wk-veh', 600_000 + 50_000],
+            ]);
+            expect(q.baseAmount).toBe(500_000 + 1_080_000 + 650_000);
+        });
+
+        it('ignores rules for another vehicle or category, and seasonal rules outside their dates', async () => {
+            prisma.pricingRule.findMany.mockResolvedValue([
+                rule({ type: 'weekend', categoryId: 'other', percent: 50 }),
+                rule({ type: 'weekend', vehicleId: oid(99), percent: 50 }),
+                rule({ type: 'seasonal', categoryId: 'cat1', percent: 50, startDate: new Date('2027-01-01') }),
+            ]);
+            await expect(service.calcPrice(VEHICLE, at(2 * DAY), at(4 * DAY))).resolves.toBe(500_000 + 600_000);
+        });
+
+        it('a short last slot is charged by the hour when cheaper than a day', async () => {
+            vehicle.priceList.hourlyRate = 50_000;
+            await expect(service.calcPrice(VEHICLE, at(0), at(DAY + 3 * HOUR))).resolves.toBe(500_000 + 150_000);
+            await expect(service.calcPrice(VEHICLE, at(0), at(DAY + 20 * HOUR))).resolves.toBe(500_000 + 500_000);
+        });
+
+        it('override rate: same rate every day, price-list rates ignored, rules still apply', async () => {
+            vehicle.overridePriceEnabled = true;
+            vehicle.overrideDailyRate = 700_000;
+            vehicle.priceList.isActive = false;
+            prisma.pricingRule.findMany.mockResolvedValue([rule({ type: 'weekend', categoryId: 'cat1', percent: 10 })]);
+            await expect(service.calcPrice(VEHICLE, at(2 * DAY), at(4 * DAY))).resolves.toBe(700_000 + 770_000);
+        });
+
+        it('rejects a deactivated price list and a non-positive daily rate', async () => {
+            vehicle.priceList.isActive = false;
+            await expect(service.calcPrice(VEHICLE, at(0), at(DAY))).rejects.toThrow('ngừng áp dụng');
+            vehicle.priceList.isActive = true;
+            vehicle.priceList.dailyRate = -500_000;
+            await expect(service.calcPrice(VEHICLE, at(0), at(DAY))).rejects.toThrow('giá ngày');
+        });
+    });
+
+    // ------------------------------------------------------------------ discounts on edit, per-customer limit
+    describe('discount rule shared by create and update', () => {
+        const PROMO = oid(0x70);
+        const VIP = { id: 'c1', fullName: 'A', driverLicenseNo: 'DL1', driverLicenseExpiry: null, membershipTier: 'VIP', membershipExpiresAt: at(30 * DAY) };
+        let before: any;
+        beforeEach(() => {
+            before = {
+                id: 'b1', status: 'CONFIRMED', customerId: 'c1', vehicleId: VEHICLE, branchId: BRANCH_A, promotionId: null,
+                pickupDate: at(DAY), returnDate: at(3 * DAY), baseAmount: 1_000_000, discountAmount: 200_000, totalAmount: 800_000,
+            };
+            prisma.booking.findUnique.mockResolvedValue(before);
+            prisma.customer.findUnique.mockResolvedValue(VIP);
+        });
+
+        it('VIP booking extended: plan % recomputed on the new base (not the old amount)', async () => {
+            await service.update('b1', { returnDate: at(8 * DAY).toISOString() } as any);
+            expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({
+                baseAmount: 3_500_000, discountAmount: 700_000, totalAmount: 2_800_000,
+            });
+        });
+
+        it('adding a promotion worse than the plan keeps the plan discount', async () => {
+            prisma.promotion.findUnique.mockResolvedValue({ id: PROMO, status: 'ACTIVE', discountPercent: 5, discountAmount: null, usageLimit: null, usedCount: 0 });
+            await service.update('b1', { promotionId: PROMO } as any);
+            expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({ discountAmount: 200_000, promotionId: undefined });
+            expect(prisma.promotion.updateMany).not.toHaveBeenCalled();
+        });
+
+        it('held fixed-amount promotion that becomes worse than the plan after extending is given back', async () => {
+            Object.assign(before, { promotionId: PROMO, discountAmount: 300_000, totalAmount: 700_000 });
+            prisma.promotion.findUnique.mockResolvedValue({ id: PROMO, status: 'ACTIVE', discountPercent: null, discountAmount: 300_000, usedCount: 1 });
+            await service.update('b1', { returnDate: at(8 * DAY).toISOString() } as any);
+            expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({ promotionId: null, discountAmount: 700_000 });
+            expect(prisma.promotion.updateMany.mock.calls[0][0]).toMatchObject({ where: { id: PROMO }, data: { usedCount: { decrement: 1 } } });
+        });
+
+        it('held promotion still better after a date change stays, without being taken again', async () => {
+            Object.assign(before, { promotionId: PROMO, discountAmount: 500_000, totalAmount: 500_000 });
+            // Expired since it was applied: a held promotion is not validated again.
+            prisma.promotion.findUnique.mockResolvedValue({ id: PROMO, status: 'INACTIVE', discountPercent: 50, discountAmount: null, usedCount: 1 });
+            await service.update('b1', { returnDate: at(4 * DAY).toISOString() } as any);
+            expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({ promotionId: undefined, baseAmount: 1_500_000, discountAmount: 750_000 });
+            expect(prisma.promotion.updateMany).not.toHaveBeenCalled();
+        });
+
+        it('a note-only edit keeps the amounts', async () => {
+            await service.update('b1', { note: 'x' } as any);
+            expect(prisma.booking.update.mock.calls[0][0].data).toMatchObject({ baseAmount: 1_000_000, discountAmount: 200_000 });
+        });
+
+        it('one use per customer: a code already on another of their bookings is refused', async () => {
+            prisma.promotion.findUnique.mockResolvedValue({ id: PROMO, status: 'ACTIVE', discountPercent: 50, discountAmount: null, usageLimit: null, usedCount: 3 });
+            prisma.booking.count.mockResolvedValue(1);
+            await expect(service.create(dto({ promotionId: PROMO }) as any)).rejects.toThrow('đã dùng mã');
+            expect(prisma.booking.count).toHaveBeenCalledWith({ where: { customerId: 'c1', promotionId: PROMO, status: { not: 'CANCELLED' } } });
+        });
+
+        it('create: promotion better than the plan is consumed; the edit excludes its own booking from the count', async () => {
+            prisma.promotion.findUnique.mockResolvedValue({ id: PROMO, status: 'ACTIVE', discountPercent: 50, discountAmount: null, usageLimit: null, usedCount: 3 });
+            await service.create(dto({ promotionId: PROMO }) as any);
+            expect(prisma.booking.create.mock.calls[0][0].data).toMatchObject({ promotionId: PROMO, discountAmount: 500_000 });
+            await service.update('b1', { promotionId: PROMO } as any);
+            expect(prisma.booking.count).toHaveBeenLastCalledWith({ where: { customerId: 'c1', promotionId: PROMO, status: { not: 'CANCELLED' }, id: { not: 'b1' } } });
+        });
+    });
+
+    describe('quote', () => {
+        const PROMO = oid(0x71);
+        beforeEach(() => {
+            prisma.customer.findUnique.mockResolvedValue({ id: oid(0xc1), membershipTier: 'VIP', membershipExpiresAt: at(30 * DAY) });
+        });
+        const q = (over: Record<string, any> = {}) => ({ vehicleId: VEHICLE, pickupDate: at(DAY).toISOString(), returnDate: at(3 * DAY).toISOString(), ...over });
+
+        it('VIP with a 10% code: the plan discount applies, the code is not used', async () => {
+            prisma.promotion.findUnique.mockResolvedValue({ id: PROMO, status: 'ACTIVE', discountPercent: 10, discountAmount: null, usedCount: 0 });
+            const r = await service.quote(q({ promotionId: PROMO }) as any, oid(0xc1));
+            expect(r).toMatchObject({ baseAmount: 1_000_000, memberDiscount: 200_000, promotionDiscount: 100_000, promotionApplied: false, appliedDiscount: 'MEMBERSHIP', totalAmount: 800_000 });
+        });
+
+        it('fixed-amount code worth more than the plan is applied', async () => {
+            prisma.promotion.findUnique.mockResolvedValue({ id: PROMO, status: 'ACTIVE', discountPercent: null, discountAmount: 300_000, usedCount: 0 });
+            const r = await service.quote(q({ promotionId: PROMO }) as any, oid(0xc1));
+            expect(r).toMatchObject({ appliedDiscount: 'PROMOTION', discountAmount: 300_000, totalAmount: 700_000 });
+        });
+
+        it('an unusable code is reported and the quote is given without it', async () => {
+            prisma.promotion.findUnique.mockResolvedValue({ id: PROMO, status: 'INACTIVE', discountPercent: 50, discountAmount: null, usedCount: 0 });
+            const r = await service.quote(q({ promotionId: PROMO }) as any);
+            expect(r).toMatchObject({ promotionError: 'Promotion is not active', discountAmount: 0, totalAmount: 1_000_000, appliedDiscount: null });
+        });
+    });
+
+    // ------------------------------------------------------------------ branches & documents
+    describe('inactive branches and document expiry', () => {
+        it('rejects a booking for a car at an inactive branch, or returned to one', async () => {
+            vehicle.branch = { isActive: false };
+            await expect(service.create(dto() as any)).rejects.toThrow('ngừng hoạt động');
+            vehicle.branch = { isActive: true };
+            prisma.branch.findUnique.mockResolvedValue({ id: BRANCH_B, isActive: false });
+            await expect(service.create(dto({ returnBranchId: BRANCH_B }) as any)).rejects.toThrow('Chi nhánh trả xe đã ngừng hoạt động');
+        });
+
+        it('rejects insurance that expires before the return date', async () => {
+            prisma.vehicleDocument.findMany.mockResolvedValue([{ docType: 'REGISTRATION' }, { docType: 'INSURANCE', expiresAt: at(2 * DAY) }]);
+            await expect(service.create(dto() as any)).rejects.toThrow('Bảo hiểm (hết hạn trước ngày trả xe)');
+        });
+
+        it('an expired old copy next to a renewed one is fine', async () => {
+            prisma.vehicleDocument.findMany.mockResolvedValue([
+                { docType: 'REGISTRATION' },
+                { docType: 'INSURANCE', expiresAt: at(-30 * DAY) },
+                { docType: 'INSURANCE', expiresAt: at(365 * DAY) },
+            ]);
+            await expect(service.create(dto() as any)).resolves.toBeDefined();
+        });
+
+        it('editing the dates re-checks documents against the new return date', async () => {
+            prisma.booking.findUnique.mockResolvedValue({
+                id: 'b1', status: 'CONFIRMED', customerId: 'c1', vehicleId: VEHICLE, branchId: BRANCH_A, promotionId: null,
+                pickupDate: at(DAY), returnDate: at(3 * DAY), baseAmount: 1_000_000, discountAmount: 0,
+            });
+            prisma.vehicleDocument.findMany.mockResolvedValue([{ docType: 'REGISTRATION' }, { docType: 'INSURANCE', expiresAt: at(5 * DAY) }]);
+            await expect(service.update('b1', { returnDate: at(10 * DAY).toISOString() } as any)).rejects.toThrow('hết hạn trước ngày trả xe');
+            expect(prisma.booking.update).not.toHaveBeenCalled();
         });
     });
 

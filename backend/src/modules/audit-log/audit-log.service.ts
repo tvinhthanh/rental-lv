@@ -1,12 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { AuditLogQueryDto } from './dto/audit-log-query.dto';
 import { PrismaService } from '@/prisma/prisma.service';
+import { redactSecrets } from './redact';
 
 @Injectable()
 export class AuditLogService {
     constructor(private prisma: PrismaService) { }
 
-    // WRITE LOG (called by other modules)
+    /**
+     * WRITE LOG (called by other modules and the audit interceptor). Secrets (password hashes,
+     * plain passwords from request bodies, tokens) are removed from `metadata` before it is stored.
+     */
     async log(
         userId: string | null | undefined,
         action: string,
@@ -22,7 +26,7 @@ export class AuditLogService {
                 module,
                 entityId: entityId ?? null,
                 entityType: entityType ?? module, // Default to module name if not provided
-                metadata
+                metadata: metadata === undefined ? undefined : redactSecrets(metadata)
             }
         });
     }

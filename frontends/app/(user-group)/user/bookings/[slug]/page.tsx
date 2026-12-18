@@ -27,7 +27,8 @@ const customDatePickerStyles = `
     }
 `;
 import { vehicleService } from "@/services/vehicle.service";
-import { bookingService } from "@/services/booking.service";
+import { bookingService, type BookingQuote } from "@/services/booking.service";
+import { effectiveDailyRate } from "@/components/booking/price";
 import { useFormatVND } from "@/hooks/useFormatVND";
 import { useCustomer } from "@/hooks/useCustomer";
 import { getPlaceholderImage } from "@/lib/image-placeholder";
@@ -73,15 +74,6 @@ const isPromotionActive = (promo?: any) => {
     return true;
 };
 
-const calculateDiscount = (baseAmount: number, promo: any) => {
-    if (!promo || !baseAmount) return 0;
-    const percent = promo.discountPercent != null ? Number(promo.discountPercent) : null;
-    const amount = promo.discountAmount != null ? Number(promo.discountAmount) : null;
-    const raw = percent != null ? (baseAmount * percent) / 100 : amount || 0;
-    const clean = Math.round(raw);
-    return Math.max(0, Math.min(clean, baseAmount));
-};
-
 export default function BookingPage() {
     const router = useRouter();
     const { slug } = useParams();
@@ -97,6 +89,10 @@ export default function BookingPage() {
     const [promoNote, setPromoNote] = useState<string | null>(null);
     const [promoLoading, setPromoLoading] = useState(false);
     const [dateError, setDateError] = useState<string | null>(null);
+    // Price comes from the server (POST /bookings/quote): rates, pricing rules, plan vs promotion.
+    const [quote, setQuote] = useState<BookingQuote | null>(null);
+    const [quoteLoading, setQuoteLoading] = useState(false);
+    const [quoteError, setQuoteError] = useState<string | null>(null);
 
     const todayStr = new Date().toISOString().split("T")[0];
 
@@ -154,6 +150,44 @@ export default function BookingPage() {
             })
             .finally(() => setPromoLoading(false));
     }, []);
+
+    useEffect(() => {
+        if (!vehicle?.id || !startDate || !endDate || endDate <= startDate) {
+            setQuote(null);
+            setQuoteError(null);
+            return;
+        }
+        const { pickupAt, returnAt } = rentalTimes(startDate, endDate, unavailableRanges);
+        if (pickupAt >= returnAt) {
+            setQuote(null);
+            return;
+        }
+        let cancelled = false;
+        setQuoteLoading(true);
+        setQuoteError(null);
+        bookingService
+            .quote({
+                vehicleId: vehicle.id,
+                pickupDate: pickupAt.toISOString(),
+                returnDate: returnAt.toISOString(),
+                ...(selectedPromotion?.id ? { promotionId: selectedPromotion.id } : {}),
+            })
+            .then((q) => {
+                if (!cancelled) setQuote(q);
+            })
+            .catch((err: any) => {
+                if (cancelled) return;
+                setQuote(null);
+                const raw = err?.message || "Không tính được giá cho khoảng ngày này.";
+                setQuoteError(Array.isArray(raw) ? raw.join(", ") : String(raw));
+            })
+            .finally(() => {
+                if (!cancelled) setQuoteLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [vehicle?.id, startDate, endDate, selectedPromotion?.id, unavailableRanges]);
 
     // ------------------------------------------------------------------
     // GLOBAL LOADING STATE
@@ -244,19 +278,17 @@ export default function BookingPage() {
     // ------------------------------------------------------------------
     // PRICE CALC
     // ------------------------------------------------------------------
-    const calculateAmount = () => {
-        if (!startDate || !endDate) return 0;
-
-        const diff =
-            (endDate.getTime() - startDate.getTime()) /
-            86400000;
-
-        return Math.ceil(diff) * (vehicle?.priceList?.dailyRate || 0);
-    };
-
-    const totalAmount = calculateAmount();
-    const promoDiscount = selectedPromotion ? calculateDiscount(totalAmount, selectedPromotion) : 0;
-    const finalAmount = Math.max(totalAmount - promoDiscount, 0);
+    const dailyRate = effectiveDailyRate(vehicle);
+    const totalAmount = quote?.baseAmount ?? 0;
+    const discountAmount = quote?.discountAmount ?? 0;
+    const finalAmount = quote?.totalAmount ?? 0;
+    const specialDays = quote?.lines.filter((l) => l.kind !== "weekday" || l.surcharge > 0 || l.hours) ?? [];
+    const discountLabel =
+        quote?.appliedDiscount === "MEMBERSHIP"
+            ? `Giảm giá hội viên (${quote.memberDiscountPercent}%)`
+            : quote?.appliedDiscount === "PROMOTION"
+                ? `Khuyến mãi ${selectedPromotion?.code ?? ""}`.trim()
+                : "Giảm giá";
 
     const handleApplyPromotion = async () => {
         const code = promoCode.trim();
@@ -344,8 +376,6 @@ export default function BookingPage() {
                 returnBranchId: vehicle.branchId,
                 pickupDate: pickupAt.toISOString(),
                 returnDate: returnAt.toISOString(),
-                baseAmount: totalAmount,
-                discountAmount: selectedPromotion ? promoDiscount : 0,
                 ...(selectedPromotion
                     ? {
                         promotionId: selectedPromotion.id,
@@ -422,7 +452,7 @@ export default function BookingPage() {
                 <p className="font-semibold text-xl">
                     Giá thuê:{" "}
                     <span className="text-blue-400">
-                        {formatVND(vehicle.priceList?.dailyRate)} / ngày
+                        {dailyRate ? `${formatVND(dailyRate)} / ngày` : "Liên hệ"}
                     </span>
                 </p>
 
@@ -588,14 +618,40 @@ export default function BookingPage() {
                     )}
 
                     <div className="text-lg font-semibold">
+                        {quoteError && <p className="text-sm text-rose-300 mb-2">{quoteError}</p>}
                         <div className="flex items-center justify-between text-gray-300">
-                            <span>Tạm tính</span>
-                            <span className="text-blue-400">{totalAmount > 0 ? formatVND(totalAmount) : "—"}</span>
+                            <span>Tạm tính{quote ? ` (${quote.days} ngày)` : ""}</span>
+                            <span className="text-blue-400">
+                                {quoteLoading ? "Đang tính..." : totalAmount > 0 ? formatVND(totalAmount) : "—"}
+                            </span>
                         </div>
+                        {specialDays.length > 0 && (
+                            <ul className="text-xs font-normal text-gray-400 mt-1 space-y-0.5">
+                                {specialDays.map((l) => (
+                                    <li key={l.date} className="flex justify-between">
+                                        <span>
+                                            {new Date(`${l.date}T00:00:00`).toLocaleDateString("vi-VN")}
+                                            {l.kind === "holiday" ? " · ngày lễ" : l.kind === "weekend" ? " · cuối tuần" : ""}
+                                            {l.hours ? ` · ${l.hours} giờ` : ""}
+                                            {l.surcharge > 0 ? ` · phụ thu ${l.ruleName ?? ""}`.trimEnd() : ""}
+                                        </span>
+                                        <span>{formatVND(l.amount)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                         <div className="flex items-center justify-between text-gray-300">
-                            <span>Khuyến mãi</span>
-                            <span className="text-emerald-300">- {promoDiscount > 0 ? formatVND(promoDiscount) : "0 đ"}</span>
+                            <span>{discountLabel}</span>
+                            <span className="text-emerald-300">- {discountAmount > 0 ? formatVND(discountAmount) : "0 đ"}</span>
                         </div>
+                        {selectedPromotion && quote?.promotionError && (
+                            <p className="text-sm font-normal text-rose-300">Mã {selectedPromotion.code} không dùng được: {quote.promotionError}</p>
+                        )}
+                        {selectedPromotion && quote && !quote.promotionError && !quote.promotionApplied && quote.memberDiscount > 0 && (
+                            <p className="text-sm font-normal text-amber-200">
+                                Giảm giá hội viên có lợi hơn mã {selectedPromotion.code} nên mã sẽ không được dùng (không cộng dồn).
+                            </p>
+                        )}
                         <div className="flex items-center justify-between text-white mt-2 text-xl">
                             <span>Thành tiền</span>
                             <span className="text-blue-400 font-bold">{finalAmount > 0 ? formatVND(finalAmount) : "—"}</span>
@@ -617,7 +673,7 @@ export default function BookingPage() {
 
                 <button
                     onClick={handleBooking}
-                    disabled={!startDate || !endDate || !customer || hasDateConflict()}
+                    disabled={!startDate || !endDate || !customer || hasDateConflict() || !!quoteError}
                     className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 rounded-lg font-semibold disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-gray-600"
                 >
                     {hasDateConflict() ? "Xe không khả dụng" : "Xác nhận đặt xe"}

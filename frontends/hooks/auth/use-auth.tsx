@@ -114,8 +114,9 @@ export function useForgotPassword() {
     });
 }
 
+/** Sets a new password with the token from the emailed reset link. */
 export function useResetPassword() {
     return useMutation({
-        mutationFn: userService.resetPassword
+        mutationFn: authService.resetPassword
     });
 }
